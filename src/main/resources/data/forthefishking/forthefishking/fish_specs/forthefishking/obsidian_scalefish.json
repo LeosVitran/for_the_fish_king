@@ -1,8 +1,0 @@
-{
-  "min_length": 25.0,
-  "avg_length": 60.0,
-  "max_length": 138.0,
-  "density_k": 0.0195,
-  "model": "forthefishking:specimen/obsidian_scalefish",
-  "base_model_length_cm": 58.0
-}

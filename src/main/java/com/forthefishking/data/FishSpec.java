@@ -10,21 +10,62 @@ import net.minecraft.world.item.Rarity;
 
 import java.util.Optional;
 
+/**
+ * Datapack-driven specification for any vanilla or modded fish species.
+ * Supports a 4-tier 3D trophy rendering pipeline:
+ * <ol>
+ *   <li>Live 3D Entity rendering (explicit {@code entity_type} or zero-config auto-discovery; supports GeckoLib)</li>
+ *   <li>Dedicated or template Blockbench 3D JSON {@code model}</li>
+ *   <li>External 3D {@code display_item} model</li>
+ *   <li>2D extruded item fallback</li>
+ * </ol>
+ */
 public record FishSpec(
         float minLengthCm,
         float avgLengthCm,
         float maxLengthCm,
         double densityK,
         Optional<ResourceLocation> model,
-        float baseModelLengthCm
+        float baseModelLengthCm,
+        Optional<ResourceLocation> entityType,
+        boolean preferEntityRender,
+        Optional<ResourceLocation> displayItem,
+        float renderScaleMultiplier,
+        float yawOffset,
+        float pitchOffset,
+        float yOffset,
+        float zOffset
 ) {
+    /**
+     * Convenience constructor for simple specs without custom entity/display offsets.
+     */
+    public FishSpec(
+            float minLengthCm,
+            float avgLengthCm,
+            float maxLengthCm,
+            double densityK,
+            Optional<ResourceLocation> model,
+            float baseModelLengthCm
+    ) {
+        this(minLengthCm, avgLengthCm, maxLengthCm, densityK, model, baseModelLengthCm,
+                Optional.empty(), true, Optional.empty(), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+    }
+
     public static final Codec<FishSpec> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.FLOAT.fieldOf("min_length").forGetter(FishSpec::minLengthCm),
             Codec.FLOAT.fieldOf("avg_length").forGetter(FishSpec::avgLengthCm),
             Codec.FLOAT.fieldOf("max_length").forGetter(FishSpec::maxLengthCm),
             Codec.DOUBLE.optionalFieldOf("density_k", 0.011).forGetter(FishSpec::densityK),
             ResourceLocation.CODEC.optionalFieldOf("model").forGetter(FishSpec::model),
-            Codec.FLOAT.optionalFieldOf("base_model_length_cm", 50.0f).forGetter(FishSpec::baseModelLengthCm)
+            Codec.FLOAT.optionalFieldOf("base_model_length_cm", 50.0f).forGetter(FishSpec::baseModelLengthCm),
+            ResourceLocation.CODEC.optionalFieldOf("entity_type").forGetter(FishSpec::entityType),
+            Codec.BOOL.optionalFieldOf("prefer_entity_render", true).forGetter(FishSpec::preferEntityRender),
+            ResourceLocation.CODEC.optionalFieldOf("display_item").forGetter(FishSpec::displayItem),
+            Codec.FLOAT.optionalFieldOf("render_scale_multiplier", 1.0f).forGetter(FishSpec::renderScaleMultiplier),
+            Codec.FLOAT.optionalFieldOf("yaw_offset", 0.0f).forGetter(FishSpec::yawOffset),
+            Codec.FLOAT.optionalFieldOf("pitch_offset", 0.0f).forGetter(FishSpec::pitchOffset),
+            Codec.FLOAT.optionalFieldOf("y_offset", 0.0f).forGetter(FishSpec::yOffset),
+            Codec.FLOAT.optionalFieldOf("z_offset", 0.0f).forGetter(FishSpec::zOffset)
     ).apply(instance, FishSpec::new));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, FishSpec> STREAM_CODEC = StreamCodec.of(
@@ -35,6 +76,14 @@ public record FishSpec(
                 buf.writeDouble(spec.densityK);
                 buf.writeOptional(spec.model, FriendlyByteBuf::writeResourceLocation);
                 buf.writeFloat(spec.baseModelLengthCm);
+                buf.writeOptional(spec.entityType, FriendlyByteBuf::writeResourceLocation);
+                buf.writeBoolean(spec.preferEntityRender);
+                buf.writeOptional(spec.displayItem, FriendlyByteBuf::writeResourceLocation);
+                buf.writeFloat(spec.renderScaleMultiplier);
+                buf.writeFloat(spec.yawOffset);
+                buf.writeFloat(spec.pitchOffset);
+                buf.writeFloat(spec.yOffset);
+                buf.writeFloat(spec.zOffset);
             },
             buf -> new FishSpec(
                     buf.readFloat(),
@@ -42,6 +91,14 @@ public record FishSpec(
                     buf.readFloat(),
                     buf.readDouble(),
                     buf.readOptional(FriendlyByteBuf::readResourceLocation),
+                    buf.readFloat(),
+                    buf.readOptional(FriendlyByteBuf::readResourceLocation),
+                    buf.readBoolean(),
+                    buf.readOptional(FriendlyByteBuf::readResourceLocation),
+                    buf.readFloat(),
+                    buf.readFloat(),
+                    buf.readFloat(),
+                    buf.readFloat(),
                     buf.readFloat()
             )
     );
@@ -57,6 +114,15 @@ public record FishSpec(
             model = Optional.empty();
         }
         baseModelLengthCm = Math.max(5.0f, baseModelLengthCm);
+        if (entityType == null) {
+            entityType = Optional.empty();
+        }
+        if (displayItem == null) {
+            displayItem = Optional.empty();
+        }
+        if (renderScaleMultiplier <= 0.05f || Float.isNaN(renderScaleMultiplier)) {
+            renderScaleMultiplier = 1.0f;
+        }
     }
 
     public float computeWallScale(float actualLengthCm) {

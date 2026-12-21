@@ -1,7 +1,6 @@
 package com.forthefishking.client.render;
 
 import com.forthefishking.ForTheFishKing;
-import com.forthefishking.data.ModFishSpecies;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelManager;
@@ -10,38 +9,36 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Registers all standalone 3D specimen & plaque JSON models under {@code models/specimen/*.json}
- * so NeoForge bakes them into the {@link ModelManager} automatically.
+ * Registers standalone 3D plaque, vanilla fish, and 5 universal template models under {@code models/specimen/*.json}.
  */
 public final class SpecimenModelRegistry {
     public static final ResourceLocation OAK_MOUNT_MODEL = ForTheFishKing.id("specimen/oak_mount");
 
-    private static List<ResourceLocation> builtinModels() {
-        List<ResourceLocation> models = new ArrayList<>();
-        models.add(OAK_MOUNT_MODEL);
-        models.add(ForTheFishKing.id("specimen/cod"));
-        models.add(ForTheFishKing.id("specimen/salmon"));
-        models.add(ForTheFishKing.id("specimen/pufferfish"));
-        models.add(ForTheFishKing.id("specimen/tropical_fish"));
-        for (ModFishSpecies species : ModFishSpecies.values()) {
-            models.add(ForTheFishKing.id("specimen/" + species.id()));
-        }
-        return models;
-    }
+    private static final List<ResourceLocation> BUILTIN_MODELS = List.of(
+            OAK_MOUNT_MODEL,
+            ForTheFishKing.id("specimen/cod"),
+            ForTheFishKing.id("specimen/salmon"),
+            ForTheFishKing.id("specimen/pufferfish"),
+            ForTheFishKing.id("specimen/tropical_fish"),
+            ForTheFishKing.id("specimen/template_streamlined"),
+            ForTheFishKing.id("specimen/template_slender"),
+            ForTheFishKing.id("specimen/template_deep_bodied"),
+            ForTheFishKing.id("specimen/template_bottom_dweller"),
+            ForTheFishKing.id("specimen/template_apex_giant")
+    );
 
     private SpecimenModelRegistry() {}
 
     public static void onRegisterAdditionalModels(ModelEvent.RegisterAdditional event) {
-        for (ResourceLocation id : builtinModels()) {
+        for (ResourceLocation id : BUILTIN_MODELS) {
             event.register(ModelResourceLocation.standalone(id));
         }
 
-        // Also auto-discover any additional resource-pack models placed under models/specimen/*.json
+        // Auto-discover any resource-pack 3D specimen models placed under models/specimen/*.json
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.getResourceManager() != null) {
             Map<ResourceLocation, ?> found = mc.getResourceManager().listResources(

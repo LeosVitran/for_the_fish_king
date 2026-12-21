@@ -4,7 +4,9 @@
   "compatibilityLevel": "JAVA_21",
   "refmap": "forthefishking.refmap.json",
   "mixins": [
-    "FishingHookBiteMixin"
+    "FishingHookBiteMixin",
+    "EntityTrophyAccessor",
+    "MobBucketItemAccessor"
   ],
   "client": [],
   "injectors": {

@@ -1,7 +1,0 @@
-{
-  "parent": "forthefishking:specimen/template_slender",
-  "textures": {
-    "0": "forthefishking:specimen/magma_bonefish",
-    "particle": "forthefishking:specimen/magma_bonefish"
-  }
-}

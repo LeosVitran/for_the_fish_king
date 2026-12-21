@@ -1,8 +1,0 @@
-{
-  "min_length": 35.0,
-  "avg_length": 80.0,
-  "max_length": 165.0,
-  "density_k": 0.0024,
-  "model": "forthefishking:specimen/river_eel",
-  "base_model_length_cm": 80.0
-}

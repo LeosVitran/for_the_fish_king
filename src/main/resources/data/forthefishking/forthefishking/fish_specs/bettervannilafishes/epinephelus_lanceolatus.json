@@ -1,0 +1,9 @@
+{
+    "min_length":  75,
+    "avg_length":  165,
+    "max_length":  285,
+    "density_k":  0.0165,
+    "base_model_length_cm":  130,
+    "prefer_entity_render":  true,
+    "model":  "forthefishking:specimen/template_apex_giant"
+}

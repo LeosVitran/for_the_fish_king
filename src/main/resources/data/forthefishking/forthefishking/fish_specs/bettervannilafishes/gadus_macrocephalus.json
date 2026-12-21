@@ -1,0 +1,9 @@
+{
+    "min_length":  30,
+    "avg_length":  68,
+    "max_length":  145,
+    "density_k":  0.011,
+    "base_model_length_cm":  68,
+    "prefer_entity_render":  true,
+    "model":  "forthefishking:specimen/cod"
+}

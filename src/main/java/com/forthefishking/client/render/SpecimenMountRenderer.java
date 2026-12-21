@@ -3,6 +3,7 @@ package com.forthefishking.client.render;
 import com.forthefishking.core.SpecimenData;
 import com.forthefishking.data.FishSpec;
 import com.forthefishking.data.FishSpecManager;
+import com.forthefishking.entity.SpecimenMountBounds;
 import com.forthefishking.entity.SpecimenMountEntity;
 import com.forthefishking.item.FishSpecimenItem;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -19,6 +20,7 @@ import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.InventoryMenu;
@@ -29,12 +31,15 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 import java.util.Optional;
 
 /**
- * 3-Level Fallback Renderer for {@link SpecimenMountEntity}:
- * <ul>
- *   <li>Plaque: Renders the Blockbench 3D mount model flush against the wall.</li>
- *   <li>Level 1 / 2 (3D Fish): Renders the dedicated or template Blockbench 3D fish model at true scale.</li>
- *   <li>Level 3 (Universal Fallback): Renders any unknown modded fish via vanilla extruded item model at true scale.</li>
- * </ul>
+ * 4-Level Universal Trophy Renderer for {@link SpecimenMountEntity}:
+ * <ol>
+ *   <li><b>Level 1 (Universal 3D Living Entity)</b>: Renders the actual 3D entity model of any fish mod
+ *       (including GeckoLib rigs like BetterVannilaFishes, Nether Depths Upgrade, Hybrid Aquatic, Tide, etc.).</li>
+ *   <li><b>Level 2 (Dedicated / Template Blockbench 3D Model)</b>: Renders standalone 3D JSON fish models
+ *       or our 5 universal fish templates for entity-less fishing mods (e.g. Aquaculture 2).</li>
+ *   <li><b>Level 3 (External 3D Display Item)</b>: Optional 3D display item override in {@link FishSpec#displayItem()}.</li>
+ *   <li><b>Level 4 (2D Extruded Item Fallback)</b>: Crash-proof fallback for completely unknown items.</li>
+ * </ol>
  */
 public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
     private final ItemRenderer itemRenderer;
@@ -64,7 +69,7 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
         Direction facing = entity.getDirection();
         poseStack.pushPose();
 
-        // Align local +Z pointing outward from the supporting wall (entity origin sits at AABB center)
+        // Align local +Z pointing outward from the supporting wall (entity origin sits at constant AABB center)
         float yawDeg = switch (facing) {
             case SOUTH -> 0.0f;
             case WEST -> -90.0f;
@@ -74,11 +79,8 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
         };
         poseStack.mulPose(Axis.YP.rotationDegrees(yawDeg));
 
-        // Entity center sits at half AABB depth in front of the wall; shift back so z=0 is the exact wall face
-        double halfDepth = facing.getAxis() == Direction.Axis.Z
-                ? entity.getBoundingBox().getZsize() * 0.5
-                : entity.getBoundingBox().getXsize() * 0.5;
-        poseStack.translate(0.0, 0.0, -halfDepth);
+        // Shift back by half constant WALL_DEPTH so z=0 is the exact supporting wall surface on all 4 directions
+        poseStack.translate(0.0, 0.0, -SpecimenMountBounds.WALL_DEPTH * 0.5);
 
         ModelBlockRenderer blockRenderer = Minecraft.getInstance().getBlockRenderer().getModelRenderer();
         RenderType renderType = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
@@ -104,21 +106,43 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
             poseStack.popPose();
         }
 
-        // 2. Render mounted fish specimen (Level 1/2 3D Blockbench model -> Level 3 vanilla item fallback)
+        // 2. Render mounted fish via the 4-level universal pipeline
         Optional<SpecimenData> dataOpt = entity.getSpecimenData();
         if (dataOpt.isPresent()) {
             SpecimenData data = dataOpt.get();
             FishSpec spec = FishSpecManager.INSTANCE.resolve(data.sourceItem());
-            float scale = Math.max(0.25f, spec.computeWallScale(data.lengthCm()));
+            float scale = Math.max(0.25f, spec.computeWallScale(data.lengthCm()) * spec.renderScaleMultiplier());
 
-            BakedModel fish3dModel = spec.model()
-                    .map(SpecimenModelRegistry::getBakedModel)
-                    .orElse(null);
+            // Level 1: Universal 3D Living Entity rendering (GeckoLib + Vanilla + Modded entities)
+            boolean rendered = TrophyEntityRenderer.tryRender(
+                    entity.level(), data, spec, entity.isFlipped(), poseStack, bufferSource, packedLight
+            );
 
-            if (fish3dModel != null) {
-                render3dFishModel(poseStack, blockRenderer, consumer, renderType, fish3dModel, scale, entity.isFlipped(), packedLight);
-            } else {
-                renderLevel3FallbackItem(entity, poseStack, bufferSource, scale, packedLight);
+            // Level 2: Dedicated or template Blockbench 3D JSON model
+            if (!rendered && spec.model().isPresent()) {
+                BakedModel fish3dModel = SpecimenModelRegistry.getBakedModel(spec.model().get());
+                if (fish3dModel != null) {
+                    render3dFishModel(poseStack, blockRenderer, consumer, renderType, fish3dModel, spec, scale, entity.isFlipped(), packedLight);
+                    rendered = true;
+                }
+            }
+
+            // Level 3: External 3D display item override
+            if (!rendered && spec.displayItem().isPresent()) {
+                Optional<ItemStack> displayStackOpt = BuiltInRegistries.ITEM.getOptional(spec.displayItem().get())
+                        .map(ItemStack::new);
+                if (displayStackOpt.isPresent() && !displayStackOpt.get().isEmpty()) {
+                    renderDisplayItem(entity, displayStackOpt.get(), poseStack, bufferSource, spec, scale, packedLight, false);
+                    rendered = true;
+                }
+            }
+
+            // Level 4: Universal 2D extruded item fallback
+            if (!rendered) {
+                ItemStack sourceFish = FishSpecimenItem.getSourceItemStack(entity.getSpecimenStack());
+                if (!sourceFish.isEmpty()) {
+                    renderDisplayItem(entity, sourceFish, poseStack, bufferSource, spec, scale, packedLight, true);
+                }
             }
         }
 
@@ -131,19 +155,24 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
             VertexConsumer consumer,
             RenderType renderType,
             BakedModel fishModel,
+            FishSpec spec,
             float scale,
             boolean flipped,
             int packedLight
     ) {
         poseStack.pushPose();
-        // Plaque front bed is at z = 0.156 (2.5px); center fish right onto the plaque front surface
         float depthScale = Mth.clamp(scale, 0.55f, 1.55f);
-        poseStack.translate(0.0, 0.0, 0.145 + 0.045 * depthScale);
+        poseStack.translate(0.0, spec.yOffset(), 0.145 + 0.045 * depthScale + spec.zOffset());
         if (flipped) {
             poseStack.mulPose(Axis.YP.rotationDegrees(180.0f));
         }
+        if (spec.yawOffset() != 0.0f) {
+            poseStack.mulPose(Axis.YP.rotationDegrees(spec.yawOffset()));
+        }
+        if (spec.pitchOffset() != 0.0f) {
+            poseStack.mulPose(Axis.XP.rotationDegrees(spec.pitchOffset()));
+        }
         poseStack.scale(scale, scale, depthScale);
-        // Center [0..16] Java block model on (8, 8, 8.5)
         poseStack.translate(-0.5, -0.5, -0.53125);
 
         blockRenderer.renderModel(
@@ -160,27 +189,30 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
         poseStack.popPose();
     }
 
-    private void renderLevel3FallbackItem(
+    private void renderDisplayItem(
             SpecimenMountEntity entity,
+            ItemStack itemStack,
             PoseStack poseStack,
             MultiBufferSource bufferSource,
+            FishSpec spec,
             float scale,
-            int packedLight
+            int packedLight,
+            boolean rotateDiagonalSprite
     ) {
-        ItemStack sourceFish = FishSpecimenItem.getSourceItemStack(entity.getSpecimenStack());
-        if (sourceFish.isEmpty()) {
-            return;
-        }
         poseStack.pushPose();
-        poseStack.translate(0.0, 0.0, 0.165);
+        poseStack.translate(0.0, spec.yOffset(), 0.165 + spec.zOffset());
         if (entity.isFlipped()) {
             poseStack.mulPose(Axis.YP.rotationDegrees(180.0f));
         }
-        // Standard vanilla fish item sprites are drawn diagonally; rotate -45 deg to align horizontally on the plaque
-        poseStack.mulPose(Axis.ZP.rotationDegrees(-45.0f));
+        if (spec.yawOffset() != 0.0f) {
+            poseStack.mulPose(Axis.YP.rotationDegrees(spec.yawOffset()));
+        }
+        if (rotateDiagonalSprite) {
+            poseStack.mulPose(Axis.ZP.rotationDegrees(-45.0f));
+        }
         poseStack.scale(scale * 0.85f, scale * 0.85f, Mth.clamp(0.6f + scale * 0.25f, 0.6f, 1.4f));
         itemRenderer.renderStatic(
-                sourceFish,
+                itemStack,
                 ItemDisplayContext.FIXED,
                 packedLight,
                 OverlayTexture.NO_OVERLAY,

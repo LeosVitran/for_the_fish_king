@@ -1,7 +1,0 @@
-{
-  "parent": "forthefishking:specimen/template_streamlined",
-  "textures": {
-    "0": "forthefishking:specimen/giant_koi",
-    "particle": "forthefishking:specimen/giant_koi"
-  }
-}

@@ -1,8 +1,0 @@
-{
-  "min_length": 80.0,
-  "avg_length": 185.0,
-  "max_length": 340.0,
-  "density_k": 0.0145,
-  "model": "forthefishking:specimen/bluefin_tuna",
-  "base_model_length_cm": 120.0
-}

@@ -1,7 +1,0 @@
-{
-  "parent": "forthefishking:specimen/template_apex_giant",
-  "textures": {
-    "0": "forthefishking:specimen/arapaima",
-    "particle": "forthefishking:specimen/arapaima"
-  }
-}

@@ -1,8 +1,0 @@
-{
-  "min_length": 10.0,
-  "avg_length": 24.0,
-  "max_length": 54.0,
-  "density_k": 0.0155,
-  "model": "forthefishking:specimen/glowing_cave_blindfish",
-  "base_model_length_cm": 26.0
-}

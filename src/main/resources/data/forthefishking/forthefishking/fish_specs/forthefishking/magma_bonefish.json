@@ -1,8 +1,0 @@
-{
-  "min_length": 30.0,
-  "avg_length": 72.0,
-  "max_length": 155.0,
-  "density_k": 0.0085,
-  "model": "forthefishking:specimen/magma_bonefish",
-  "base_model_length_cm": 70.0
-}

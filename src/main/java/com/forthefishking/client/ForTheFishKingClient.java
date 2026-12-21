@@ -3,10 +3,12 @@ package com.forthefishking.client;
 import com.forthefishking.ForTheFishKing;
 import com.forthefishking.client.gui.CatchDecisionHud;
 import com.forthefishking.client.gui.SpecimenInspectHud;
+import com.forthefishking.client.render.FishEntityResolver;
 import com.forthefishking.client.render.SpecimenItemDecorator;
 import com.forthefishking.client.render.SpecimenItemRenderer;
 import com.forthefishking.client.render.SpecimenModelRegistry;
 import com.forthefishking.client.render.SpecimenMountRenderer;
+import com.forthefishking.client.render.TrophyEntityRenderer;
 import com.forthefishking.network.ModNetworking;
 import com.forthefishking.registry.ModEntities;
 import com.forthefishking.registry.ModItems;
@@ -101,5 +103,7 @@ public class ForTheFishKingClient {
     private void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         CatchDecisionHud.clear();
         SpecimenInspectHud.clear();
+        FishEntityResolver.clearCache();
+        TrophyEntityRenderer.clearCache();
     }
 }

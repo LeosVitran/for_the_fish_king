@@ -1,8 +1,0 @@
-{
-  "min_length": 45.0,
-  "avg_length": 115.0,
-  "max_length": 245.0,
-  "density_k": 0.0110,
-  "model": "forthefishking:specimen/giant_catfish",
-  "base_model_length_cm": 95.0
-}

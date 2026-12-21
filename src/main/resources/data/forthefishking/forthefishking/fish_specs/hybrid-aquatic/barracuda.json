@@ -1,0 +1,9 @@
+{
+    "min_length":  45,
+    "avg_length":  100,
+    "max_length":  195,
+    "density_k":  0.0062,
+    "base_model_length_cm":  90,
+    "prefer_entity_render":  true,
+    "model":  "forthefishking:specimen/template_slender"
+}
