@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "LIL",
+    "MCM",
+    "LLL"
+  ],
+  "key": {
+    "L": { "item": "minecraft:leather" },
+    "I": { "item": "minecraft:iron_ingot" },
+    "M": { "item": "forthefishking:oak_specimen_mount" },
+    "C": { "item": "minecraft:chest" }
+  },
+  "result": {
+    "id": "forthefishking:specimen_case",
+    "count": 1
+  }
+}

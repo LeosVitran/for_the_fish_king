@@ -9,6 +9,9 @@ import com.forthefishking.data.FishSpec;
 import com.forthefishking.data.FishSpecManager;
 import com.forthefishking.data.ModTags;
 import com.forthefishking.item.FishSpecimenItem;
+import com.forthefishking.item.TrophyBaitItem;
+import com.forthefishking.journal.FishingJournalData;
+import com.forthefishking.registry.ModAttachments;
 import com.forthefishking.registry.ModSounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.advancements.CriteriaTriggers;
@@ -106,13 +109,25 @@ public final class FishingInterceptHandler {
             }
         }
 
-        SpecimenData specimenData = buildSpecimenData(serverLevel, player, interceptedFish, preRolledPercentile);
-        boolean brokeRecord = PendingCatchManager.INSTANCE.checkAndUpdatePersonalRecord(player, specimenData);
-        if (brokeRecord) {
+        double baitBonus = TrophyBaitItem.consumeBestBait(player);
+        if (baitBonus > 0.0) {
+            serverLevel.sendParticles(ParticleTypes.GLOW,
+                    player.getX(), player.getY() + 1.0, player.getZ(),
+                    8, 0.35, 0.25, 0.35, 0.05);
+        }
+
+        SpecimenData specimenData = buildSpecimenData(serverLevel, player, interceptedFish, preRolledPercentile, baitBonus);
+
+        // Record in persistent Fishing Journal (auto-synced to client via NeoForge AttachmentType)
+        FishingJournalData currentJournal = player.getData(ModAttachments.FISHING_JOURNAL.get());
+        FishingJournalData.RecordOutcome outcome = currentJournal.recordCatch(specimenData);
+        player.setData(ModAttachments.FISHING_JOURNAL.get(), outcome.updated());
+
+        if (outcome.isNotableDiscovery()) {
             specimenData = specimenData.withPersonalRecord(true);
         }
 
-        triggerCatchCelebration(serverLevel, player, specimenData, brokeRecord);
+        triggerCatchCelebration(serverLevel, player, specimenData, outcome);
 
         long currentServerTick = serverLevel.getServer().getTickCount();
         PendingCatchManager.INSTANCE.registerPendingCatch(player, interceptedFish, specimenData, currentServerTick);
@@ -177,7 +192,8 @@ public final class FishingInterceptHandler {
             ServerLevel level,
             ServerPlayer player,
             ItemStack rawFish,
-            OptionalDouble preRolledPercentile
+            OptionalDouble preRolledPercentile,
+            double baitLuckBonus
     ) {
         ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(rawFish.getItem());
         FishSpec spec = FishSpecManager.INSTANCE.resolve(rawFish);
@@ -194,7 +210,7 @@ public final class FishingInterceptHandler {
         } else if (preRolledPercentile.isPresent()) {
             measurement = FishMeasurementMath.fromPercentile(spec, preRolledPercentile.getAsDouble(), RANDOM);
         } else {
-            measurement = FishMeasurementMath.roll(spec, RANDOM, Math.max(0.0, player.getLuck()));
+            measurement = FishMeasurementMath.roll(spec, RANDOM, Math.max(0.0, player.getLuck() + baitLuckBonus));
         }
 
         long gameDay = Math.max(1L, (level.getDayTime() / 24000L) + 1L);
@@ -222,8 +238,10 @@ public final class FishingInterceptHandler {
             ServerLevel level,
             ServerPlayer player,
             SpecimenData data,
-            boolean brokeRecord
+            FishingJournalData.RecordOutcome outcome
     ) {
+        Component fishName = FishSpecimenItem.resolveFishDisplayName(data.sourceItem());
+
         if (data.tier().isFishKing()) {
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                     ModSounds.FISH_KING_FANFARE.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
@@ -232,7 +250,6 @@ public final class FishingInterceptHandler {
                     24, 0.5, 0.4, 0.5, 0.15);
 
             if (ModServerConfig.BROADCAST_FISH_KING.get()) {
-                Component fishName = FishSpecimenItem.resolveFishDisplayName(data.sourceItem());
                 Component broadcast = Component.translatable(
                         "chat.forthefishking.fish_king_broadcast",
                         Component.literal(data.catcherName()).withStyle(ChatFormatting.YELLOW),
@@ -242,18 +259,22 @@ public final class FishingInterceptHandler {
                 ).withStyle(ChatFormatting.GOLD);
                 level.getServer().getPlayerList().broadcastSystemMessage(broadcast, false);
             }
-        } else if (brokeRecord) {
+        } else if (outcome.brokeAnyRecord()) {
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                     ModSounds.RECORD_BREAK.get(), SoundSource.PLAYERS, 0.9f, 1.15f);
             level.sendParticles(ParticleTypes.HAPPY_VILLAGER,
                     player.getX(), player.getY() + 1.1, player.getZ(),
                     14, 0.4, 0.3, 0.4, 0.1);
-            player.sendSystemMessage(Component.translatable(
-                    "chat.forthefishking.personal_record",
-                    FishSpecimenItem.resolveFishDisplayName(data.sourceItem()),
-                    data.formattedLength(),
-                    data.formattedWeight()
-            ).withStyle(ChatFormatting.GREEN));
+            String key = (outcome.brokeLength() && outcome.brokeWeight())
+                    ? "chat.forthefishking.personal_record_dual"
+                    : (outcome.brokeLength() ? "chat.forthefishking.personal_record_length" : "chat.forthefishking.personal_record_weight");
+            player.sendSystemMessage(Component.translatable(key, fishName, data.formattedLength(), data.formattedWeight())
+                    .withStyle(ChatFormatting.GREEN));
+        } else if (outcome.isNewSpecies()) {
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    ModSounds.RECORD_BREAK.get(), SoundSource.PLAYERS, 0.7f, 1.3f);
+            player.sendSystemMessage(Component.translatable("chat.forthefishking.new_species_unlocked", fishName)
+                    .withStyle(ChatFormatting.AQUA));
         }
     }
 

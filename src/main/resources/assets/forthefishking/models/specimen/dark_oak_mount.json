@@ -1,0 +1,7 @@
+{
+  "parent": "forthefishking:specimen/oak_mount",
+  "textures": {
+    "0": "forthefishking:specimen/dark_oak_mount",
+    "particle": "forthefishking:specimen/dark_oak_mount"
+  }
+}

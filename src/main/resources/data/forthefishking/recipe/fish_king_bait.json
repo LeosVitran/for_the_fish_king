@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " G ",
+    "GBG",
+    " P "
+  ],
+  "key": {
+    "G": { "item": "minecraft:gold_nugget" },
+    "B": { "item": "forthefishking:trophy_bait" },
+    "P": { "item": "minecraft:prismarine_crystals" }
+  },
+  "result": {
+    "id": "forthefishking:fish_king_bait",
+    "count": 2
+  }
+}

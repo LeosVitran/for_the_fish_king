@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "minecraft:book" },
+    { "tag": "minecraft:fishes" }
+  ],
+  "result": {
+    "id": "forthefishking:fishing_journal",
+    "count": 1
+  }
+}

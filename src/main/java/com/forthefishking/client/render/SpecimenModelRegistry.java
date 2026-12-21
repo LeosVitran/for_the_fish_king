@@ -20,6 +20,13 @@ public final class SpecimenModelRegistry {
 
     private static final List<ResourceLocation> BUILTIN_MODELS = List.of(
             OAK_MOUNT_MODEL,
+            ForTheFishKing.id("specimen/spruce_mount"),
+            ForTheFishKing.id("specimen/dark_oak_mount"),
+            ForTheFishKing.id("specimen/cherry_mount"),
+            ForTheFishKing.id("specimen/mangrove_mount"),
+            ForTheFishKing.id("specimen/blackstone_mount"),
+            ForTheFishKing.id("specimen/oxidized_copper_mount"),
+            ForTheFishKing.id("specimen/gilded_king_mount"),
             ForTheFishKing.id("specimen/cod"),
             ForTheFishKing.id("specimen/salmon"),
             ForTheFishKing.id("specimen/pufferfish"),

@@ -65,9 +65,14 @@ class SpecimenAndResourcesTest {
             validateFishSpecAndModel(path);
         }
 
-        // 2. Validate 3D oak plaque + all 5 universal Blockbench fish templates
+        // 2. Validate ALL 8 mount plaque 3D models & textures + all 5 universal Blockbench fish templates
+        for (MountMaterial mat : MountMaterial.values()) {
+            verifySpecimenModelAndTexture(ResourceLocation.parse(mat.modelPath()));
+            assertNotNull(loadClasspathJson("assets/forthefishking/models/item/" + mat.itemId() + ".json"));
+            assertNotNull(loadClasspathJson("data/forthefishking/recipe/" + mat.itemId() + ".json"));
+        }
+
         List<ResourceLocation> core3dModels = List.of(
-                ResourceLocation.parse(MountMaterial.OAK.modelPath()),
                 ResourceLocation.fromNamespaceAndPath("forthefishking", "specimen/template_streamlined"),
                 ResourceLocation.fromNamespaceAndPath("forthefishking", "specimen/template_slender"),
                 ResourceLocation.fromNamespaceAndPath("forthefishking", "specimen/template_deep_bodied"),
@@ -76,6 +81,13 @@ class SpecimenAndResourcesTest {
         );
         for (ResourceLocation modelId : core3dModels) {
             verifySpecimenModelAndTexture(modelId);
+        }
+
+        // Validate Phase 3 progression items (journal, baits, specimen case) icons, models & recipes
+        for (String itemId : List.of("fishing_journal", "trophy_bait", "fish_king_bait", "specimen_case")) {
+            assertNotNull(loadClasspathJson("assets/forthefishking/models/item/" + itemId + ".json"));
+            verifyPng("assets/forthefishking/textures/item/" + itemId + ".png");
+            assertNotNull(loadClasspathJson("data/forthefishking/recipe/" + itemId + ".json"));
         }
 
         // 3. Validate core resources
@@ -110,8 +122,17 @@ class SpecimenAndResourcesTest {
         String modelPath = "assets/" + modelId.getNamespace() + "/models/" + modelId.getPath() + ".json";
         JsonObject modelObj = loadClasspathJson(modelPath).getAsJsonObject();
 
-        assertTrue(modelObj.has("elements") && modelObj.getAsJsonArray("elements").size() > 0,
-                "Model missing Blockbench geometry elements: " + modelPath);
+        if (!modelObj.has("elements")) {
+            assertTrue(modelObj.has("parent"), "Model missing both elements and parent: " + modelPath);
+            ResourceLocation parentId = ResourceLocation.parse(modelObj.get("parent").getAsString());
+            String parentPath = "assets/" + parentId.getNamespace() + "/models/" + parentId.getPath() + ".json";
+            JsonObject parentObj = loadClasspathJson(parentPath).getAsJsonObject();
+            assertTrue(parentObj.has("elements") && parentObj.getAsJsonArray("elements").size() > 0,
+                    "Parent template missing Blockbench geometry elements: " + parentPath);
+        } else {
+            assertTrue(modelObj.getAsJsonArray("elements").size() > 0, "Empty elements in " + modelPath);
+        }
+
         assertTrue(modelObj.has("textures"), "Model missing textures block: " + modelPath);
 
         JsonObject textures = modelObj.getAsJsonObject("textures");

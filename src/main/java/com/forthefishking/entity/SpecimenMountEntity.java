@@ -9,6 +9,7 @@ import com.forthefishking.registry.ModEntities;
 import com.forthefishking.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -263,12 +264,27 @@ public class SpecimenMountEntity extends HangingEntity {
     }
 
     @Override
+    public void tick() {
+        super.tick();
+        if (this.level().isClientSide() && this.tickCount % 18 == 0 && getMountMaterial().isPrestigious()) {
+            boolean hasKing = getSpecimenData().map(d -> d.tier().isFishKing()).orElse(false);
+            if (hasKing && this.random.nextFloat() < 0.65f) {
+                AABB box = this.getBoundingBox();
+                double px = box.minX + this.random.nextDouble() * box.getXsize();
+                double py = box.minY + this.random.nextDouble() * box.getYsize();
+                double pz = box.minZ + this.random.nextDouble() * box.getZsize();
+                this.level().addParticle(ParticleTypes.WAX_ON, px, py, pz, 0.0, 0.015, 0.0);
+            }
+        }
+    }
+
+    @Override
     public ItemStack getPickResult() {
         return hasSpecimen() ? getSpecimenStack().copy() : getMountItemStack();
     }
 
     public ItemStack getMountItemStack() {
-        return new ItemStack(ModItems.OAK_SPECIMEN_MOUNT.get());
+        return new ItemStack(ModItems.mountItem(getMountMaterial()).get());
     }
 
     @Override

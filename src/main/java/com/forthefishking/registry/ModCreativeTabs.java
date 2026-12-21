@@ -2,6 +2,7 @@ package com.forthefishking.registry;
 
 import com.forthefishking.ForTheFishKing;
 import com.forthefishking.core.FishTier;
+import com.forthefishking.core.MountMaterial;
 import com.forthefishking.core.SpecimenData;
 import com.forthefishking.item.FishSpecimenItem;
 import net.minecraft.core.registries.Registries;
@@ -20,9 +21,18 @@ public final class ModCreativeTabs {
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAIN_TAB =
             CREATIVE_MODE_TABS.register("main", () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.forthefishking"))
-                    .icon(() -> new ItemStack(ModItems.OAK_SPECIMEN_MOUNT.get()))
+                    .icon(() -> new ItemStack(ModItems.GILDED_KING_SPECIMEN_MOUNT.get()))
                     .displayItems((params, output) -> {
-                        output.accept(ModItems.OAK_SPECIMEN_MOUNT.get());
+                        // Tools & Progression Items
+                        output.accept(ModItems.FISHING_JOURNAL.get());
+                        output.accept(ModItems.SPECIMEN_CASE.get());
+                        output.accept(ModItems.TROPHY_BAIT.get());
+                        output.accept(ModItems.FISH_KING_BAIT.get());
+
+                        // 8-Tier Specimen Mount Plaques
+                        for (MountMaterial mat : MountMaterial.values()) {
+                            output.accept(ModItems.mountItem(mat).get());
+                        }
 
                         // Sample vanilla trophy specimens across tiers
                         output.accept(FishSpecimenItem.createStack(new SpecimenData(

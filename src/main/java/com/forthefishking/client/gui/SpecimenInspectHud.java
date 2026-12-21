@@ -76,7 +76,8 @@ public final class SpecimenInspectHud {
     }
 
     private static void renderEmptyMountHint(GuiGraphics graphics, Font font, int alpha) {
-        Component title = Component.translatable("item.forthefishking.oak_specimen_mount")
+        String mountItemKey = "item.forthefishking." + lastTarget.getMountMaterial().itemId();
+        Component title = Component.translatable(mountItemKey)
                 .withStyle(ChatFormatting.GOLD);
         Component hint = Component.translatable("hud.forthefishking.inspect.empty_hint")
                 .withStyle(ChatFormatting.GRAY);

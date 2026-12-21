@@ -2,6 +2,7 @@ package com.forthefishking.fishing;
 
 import com.forthefishking.config.ModServerConfig;
 import com.forthefishking.core.FishTier;
+import com.forthefishking.item.TrophyBaitItem;
 import com.forthefishking.registry.ModSounds;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -44,7 +45,8 @@ public final class BiteHintTracker {
         }
 
         Player owner = hook.getPlayerOwner();
-        double totalLuck = Math.max(0.0, hookLuck + (owner != null ? owner.getLuck() : 0.0));
+        double baitLuck = TrophyBaitItem.findBestBait(owner).map(m -> m.bait().luckBonus()).orElse(0.0);
+        double totalLuck = Math.max(0.0, hookLuck + (owner != null ? owner.getLuck() : 0.0) + baitLuck);
         double percentile = rollPercentileWithLuck(random, totalLuck);
         FishTier tier = FishTier.fromPercentile(percentile);
 

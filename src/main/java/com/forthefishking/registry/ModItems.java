@@ -3,11 +3,18 @@ package com.forthefishking.registry;
 import com.forthefishking.ForTheFishKing;
 import com.forthefishking.core.MountMaterial;
 import com.forthefishking.item.FishSpecimenItem;
+import com.forthefishking.item.FishingJournalItem;
+import com.forthefishking.item.SpecimenCaseItem;
 import com.forthefishking.item.SpecimenMountItem;
+import com.forthefishking.item.TrophyBaitItem;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
+
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.Map;
 
 public final class ModItems {
     public static final DeferredRegister.Items ITEMS =
@@ -16,10 +23,42 @@ public final class ModItems {
     public static final DeferredItem<FishSpecimenItem> FISH_SPECIMEN =
             ITEMS.register("fish_specimen", () -> new FishSpecimenItem(new Item.Properties()));
 
-    public static final DeferredItem<SpecimenMountItem> OAK_SPECIMEN_MOUNT =
-            ITEMS.register("oak_specimen_mount", () -> new SpecimenMountItem(MountMaterial.OAK, new Item.Properties()));
+    private static final Map<MountMaterial, DeferredItem<SpecimenMountItem>> MOUNT_ITEMS =
+            new EnumMap<>(MountMaterial.class);
+
+    static {
+        for (MountMaterial material : MountMaterial.values()) {
+            MOUNT_ITEMS.put(material, ITEMS.register(
+                    material.itemId(),
+                    () -> new SpecimenMountItem(material, new Item.Properties())
+            ));
+        }
+    }
+
+    public static final DeferredItem<SpecimenMountItem> OAK_SPECIMEN_MOUNT = MOUNT_ITEMS.get(MountMaterial.OAK);
+    public static final DeferredItem<SpecimenMountItem> GILDED_KING_SPECIMEN_MOUNT = MOUNT_ITEMS.get(MountMaterial.GILDED_KING);
+
+    public static final DeferredItem<FishingJournalItem> FISHING_JOURNAL =
+            ITEMS.register("fishing_journal", () -> new FishingJournalItem(new Item.Properties()));
+
+    public static final DeferredItem<TrophyBaitItem> TROPHY_BAIT =
+            ITEMS.register("trophy_bait", () -> new TrophyBaitItem(1.5, false, new Item.Properties()));
+
+    public static final DeferredItem<TrophyBaitItem> FISH_KING_BAIT =
+            ITEMS.register("fish_king_bait", () -> new TrophyBaitItem(3.5, true, new Item.Properties()));
+
+    public static final DeferredItem<SpecimenCaseItem> SPECIMEN_CASE =
+            ITEMS.register("specimen_case", () -> new SpecimenCaseItem(new Item.Properties()));
 
     private ModItems() {}
+
+    public static DeferredItem<SpecimenMountItem> mountItem(MountMaterial material) {
+        return MOUNT_ITEMS.getOrDefault(material, OAK_SPECIMEN_MOUNT);
+    }
+
+    public static Map<MountMaterial, DeferredItem<SpecimenMountItem>> allMountItems() {
+        return Collections.unmodifiableMap(MOUNT_ITEMS);
+    }
 
     public static void register(IEventBus modEventBus) {
         ITEMS.register(modEventBus);

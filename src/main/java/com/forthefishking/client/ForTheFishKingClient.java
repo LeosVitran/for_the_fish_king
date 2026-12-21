@@ -2,6 +2,8 @@ package com.forthefishking.client;
 
 import com.forthefishking.ForTheFishKing;
 import com.forthefishking.client.gui.CatchDecisionHud;
+import com.forthefishking.client.gui.FishingJournalScreen;
+import com.forthefishking.client.gui.SpecimenCaseScreen;
 import com.forthefishking.client.gui.SpecimenInspectHud;
 import com.forthefishking.client.render.FishEntityResolver;
 import com.forthefishking.client.render.SpecimenItemDecorator;
@@ -9,9 +11,12 @@ import com.forthefishking.client.render.SpecimenItemRenderer;
 import com.forthefishking.client.render.SpecimenModelRegistry;
 import com.forthefishking.client.render.SpecimenMountRenderer;
 import com.forthefishking.client.render.TrophyEntityRenderer;
+import com.forthefishking.item.FishingJournalItem;
 import com.forthefishking.network.ModNetworking;
 import com.forthefishking.registry.ModEntities;
 import com.forthefishking.registry.ModItems;
+import com.forthefishking.registry.ModMenus;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -23,6 +28,7 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterItemDecorationsEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
@@ -37,12 +43,14 @@ public class ForTheFishKingClient {
                 CatchDecisionHud::onPendingCatchReceived,
                 CatchDecisionHud::onBiteHintReceived
         );
+        FishingJournalItem.setClientOpenCallback(() -> Minecraft.getInstance().setScreen(new FishingJournalScreen()));
 
         modEventBus.addListener(SpecimenModelRegistry::onRegisterAdditionalModels);
         modEventBus.addListener(this::onRegisterGuiLayers);
         modEventBus.addListener(this::onRegisterRenderers);
         modEventBus.addListener(this::onRegisterClientExtensions);
         modEventBus.addListener(this::onRegisterItemDecorations);
+        modEventBus.addListener(this::onRegisterMenuScreens);
 
         NeoForge.EVENT_BUS.addListener(this::onRegisterClientCommands);
         NeoForge.EVENT_BUS.addListener(this::onScreenMouseClick);
@@ -50,6 +58,10 @@ public class ForTheFishKingClient {
         NeoForge.EVENT_BUS.addListener(this::onClientLoggingOut);
 
         ForTheFishKing.LOGGER.info("Initialized For the Fish King! client module");
+    }
+
+    private void onRegisterMenuScreens(RegisterMenuScreensEvent event) {
+        event.register(ModMenus.SPECIMEN_CASE.get(), SpecimenCaseScreen::new);
     }
 
     private void onRegisterClientCommands(RegisterClientCommandsEvent event) {
