@@ -1,1 +1,35 @@
-{}
+{
+  "fishing.big_fish_bite": {
+    "subtitle": "subtitle.forthefishking.big_fish_bite",
+    "sounds": [
+      {
+        "name": "minecraft:entity.fishing_bobber.splash",
+        "type": "event",
+        "pitch": 0.65,
+        "volume": 1.2
+      }
+    ]
+  },
+  "fishing.record_break": {
+    "subtitle": "subtitle.forthefishking.record_break",
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.levelup",
+        "type": "event",
+        "pitch": 1.15,
+        "volume": 0.9
+      }
+    ]
+  },
+  "fishing.fish_king_fanfare": {
+    "subtitle": "subtitle.forthefishking.fish_king_fanfare",
+    "sounds": [
+      {
+        "name": "minecraft:ui.toast.challenge_complete",
+        "type": "event",
+        "pitch": 1.0,
+        "volume": 1.0
+      }
+    ]
+  }
+}

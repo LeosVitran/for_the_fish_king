@@ -3,7 +3,9 @@
   "package": "com.forthefishking.mixin",
   "compatibilityLevel": "JAVA_21",
   "refmap": "forthefishking.refmap.json",
-  "mixins": [],
+  "mixins": [
+    "FishingHookBiteMixin"
+  ],
   "client": [],
   "injectors": {
     "defaultRequire": 1

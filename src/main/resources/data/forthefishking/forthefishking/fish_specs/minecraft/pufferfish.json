@@ -1,0 +1,8 @@
+{
+  "min_length": 10.0,
+  "avg_length": 24.0,
+  "max_length": 55.0,
+  "density_k": 0.0320,
+  "model": "forthefishking:specimen/pufferfish",
+  "base_model_length_cm": 24.0
+}

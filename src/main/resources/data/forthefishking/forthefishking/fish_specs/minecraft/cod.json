@@ -1,0 +1,8 @@
+{
+  "min_length": 25.0,
+  "avg_length": 60.0,
+  "max_length": 150.0,
+  "density_k": 0.0105,
+  "model": "forthefishking:specimen/cod",
+  "base_model_length_cm": 60.0
+}

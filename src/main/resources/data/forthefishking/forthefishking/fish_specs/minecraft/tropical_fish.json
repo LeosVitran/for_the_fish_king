@@ -1,0 +1,8 @@
+{
+  "min_length": 6.0,
+  "avg_length": 14.0,
+  "max_length": 32.0,
+  "density_k": 0.0180,
+  "model": "forthefishking:specimen/tropical_fish",
+  "base_model_length_cm": 16.0
+}

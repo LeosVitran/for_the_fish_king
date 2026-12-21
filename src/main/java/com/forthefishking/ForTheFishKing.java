@@ -2,6 +2,9 @@ package com.forthefishking;
 
 import com.forthefishking.config.ModClientConfig;
 import com.forthefishking.config.ModServerConfig;
+import com.forthefishking.data.FishSpecManager;
+import com.forthefishking.fishing.FishingInterceptHandler;
+import com.forthefishking.network.ModNetworking;
 import com.forthefishking.registry.ModCreativeTabs;
 import com.forthefishking.registry.ModDataComponents;
 import com.forthefishking.registry.ModEntities;
@@ -13,6 +16,8 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import org.slf4j.Logger;
 
 @Mod(ForTheFishKing.MOD_ID)
@@ -26,11 +31,19 @@ public class ForTheFishKing {
         ModEntities.register(modEventBus);
         ModCreativeTabs.register(modEventBus);
         ModSounds.register(modEventBus);
+        ModNetworking.register(modEventBus);
 
         modContainer.registerConfig(ModConfig.Type.SERVER, ModServerConfig.SPEC);
         modContainer.registerConfig(ModConfig.Type.CLIENT, ModClientConfig.SPEC);
 
+        NeoForge.EVENT_BUS.addListener(this::onAddReloadListeners);
+        NeoForge.EVENT_BUS.register(new FishingInterceptHandler());
+
         LOGGER.info("Initialized For the Fish King! (mod_id={})", MOD_ID);
+    }
+
+    private void onAddReloadListeners(AddReloadListenerEvent event) {
+        event.addListener(FishSpecManager.INSTANCE);
     }
 
     public static ResourceLocation id(String path) {

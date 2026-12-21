@@ -1,0 +1,61 @@
+package com.forthefishking.client.render;
+
+import com.forthefishking.core.FishTier;
+import com.forthefishking.core.SpecimenData;
+import com.forthefishking.item.FishSpecimenItem;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.client.IItemDecorator;
+
+import java.util.Optional;
+
+/**
+ * Draws crisp tier-colored corner markers and a miniature golden Fish King crown
+ * over {@code forthefishking:fish_specimen} slots so players never confuse specimens with stackable food fish.
+ */
+public final class SpecimenItemDecorator implements IItemDecorator {
+
+    @Override
+    public boolean render(GuiGraphics guiGraphics, Font font, ItemStack stack, int xOffset, int yOffset) {
+        Optional<SpecimenData> dataOpt = FishSpecimenItem.getSpecimenData(stack);
+        if (dataOpt.isEmpty()) {
+            return false;
+        }
+
+        SpecimenData data = dataOpt.get();
+        FishTier tier = data.tier();
+        int accent = 0xFF000000 | (tier.colorRgb() & 0xFFFFFF);
+
+        guiGraphics.pose().pushPose();
+        // Lift above rendered item layer in GUI slots
+        guiGraphics.pose().translate(0.0f, 0.0f, 200.0f);
+
+        // Top-left & bottom-right specimen corner L-brackets
+        guiGraphics.fill(xOffset, yOffset, xOffset + 4, yOffset + 1, accent);
+        guiGraphics.fill(xOffset, yOffset, xOffset + 1, yOffset + 4, accent);
+
+        guiGraphics.fill(xOffset + 12, yOffset + 15, xOffset + 16, yOffset + 16, accent);
+        guiGraphics.fill(xOffset + 15, yOffset + 12, xOffset + 16, yOffset + 16, accent);
+
+        if (tier.isFishKing()) {
+            // 5x3 golden pixel crown in the top-right corner
+            int cx = xOffset + 10;
+            int cy = yOffset + 1;
+            int crownDark = 0xFF9E6800;
+            int crownGold = 0xFFFFD84A;
+            guiGraphics.fill(cx, cy + 2, cx + 5, cy + 3, crownDark);
+            guiGraphics.fill(cx, cy + 1, cx + 5, cy + 2, crownGold);
+            guiGraphics.fill(cx, cy, cx + 1, cy + 1, crownGold);
+            guiGraphics.fill(cx + 2, cy, cx + 3, cy + 1, crownGold);
+            guiGraphics.fill(cx + 4, cy, cx + 5, cy + 1, crownGold);
+        } else if (data.isPersonalRecord()) {
+            // Small gold personal-record pip in the top-right corner
+            guiGraphics.fill(xOffset + 12, yOffset + 1, xOffset + 15, yOffset + 4, 0xFFFFD23F);
+            guiGraphics.fill(xOffset + 13, yOffset + 2, xOffset + 14, yOffset + 3, 0xFFFFFFFF);
+        }
+
+        guiGraphics.pose().popPose();
+        return true;
+    }
+}
