@@ -1,0 +1,8 @@
+{
+  "min_length": 22.0,
+  "avg_length": 46.0,
+  "max_length": 98.0,
+  "density_k": 0.0135,
+  "model": "forthefishking:specimen/largemouth_bass",
+  "base_model_length_cm": 46.0
+}

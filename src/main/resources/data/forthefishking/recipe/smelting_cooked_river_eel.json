@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smelting",
+  "category": "food",
+  "cookingtime": 200,
+  "experience": 0.35,
+  "ingredient": {
+    "item": "forthefishking:river_eel"
+  },
+  "result": {
+    "id": "forthefishking:cooked_river_eel"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "min_length": 35.0,
+  "avg_length": 82.0,
+  "max_length": 155.0,
+  "density_k": 0.0068,
+  "model": "forthefishking:specimen/northern_pike",
+  "base_model_length_cm": 78.0
+}

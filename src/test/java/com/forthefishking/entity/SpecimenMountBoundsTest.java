@@ -3,6 +3,7 @@ package com.forthefishking.entity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -15,22 +16,34 @@ class SpecimenMountBoundsTest {
 
         AABB south = SpecimenMountBounds.computeWallBox(pos, Direction.SOUTH, 0.0f);
         assertEquals(20.0, south.minZ, 1e-6);
-        assertEquals(SpecimenMountBounds.PLAQUE_DEPTH, south.getZsize(), 1e-6);
+        assertEquals(SpecimenMountBounds.WALL_DEPTH, south.getZsize(), 1e-6);
         assertEquals(SpecimenMountBounds.PLAQUE_WIDTH, south.getXsize(), 1e-6);
         assertEquals(SpecimenMountBounds.PLAQUE_HEIGHT, south.getYsize(), 1e-6);
 
         AABB north = SpecimenMountBounds.computeWallBox(pos, Direction.NORTH, 0.0f);
         assertEquals(21.0, north.maxZ, 1e-6);
-        assertEquals(SpecimenMountBounds.PLAQUE_DEPTH, north.getZsize(), 1e-6);
+        assertEquals(SpecimenMountBounds.WALL_DEPTH, north.getZsize(), 1e-6);
 
         AABB east = SpecimenMountBounds.computeWallBox(pos, Direction.EAST, 0.0f);
         assertEquals(10.0, east.minX, 1e-6);
-        assertEquals(SpecimenMountBounds.PLAQUE_DEPTH, east.getXsize(), 1e-6);
+        assertEquals(SpecimenMountBounds.WALL_DEPTH, east.getXsize(), 1e-6);
         assertEquals(SpecimenMountBounds.PLAQUE_WIDTH, east.getZsize(), 1e-6);
 
         AABB west = SpecimenMountBounds.computeWallBox(pos, Direction.WEST, 0.0f);
         assertEquals(11.0, west.maxX, 1e-6);
-        assertEquals(SpecimenMountBounds.PLAQUE_DEPTH, west.getXsize(), 1e-6);
+        assertEquals(SpecimenMountBounds.WALL_DEPTH, west.getXsize(), 1e-6);
+    }
+
+    @Test
+    void mountingSpecimenNeverShiftsEntityCenterOnAnyDirection() {
+        BlockPos pos = new BlockPos(10, 64, 20);
+        for (Direction dir : new Direction[]{Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) {
+            Vec3 emptyCenter = SpecimenMountBounds.computeWallBox(pos, dir, 0.0f).getCenter();
+            Vec3 mountedCenter = SpecimenMountBounds.computeWallBox(pos, dir, 2.5f).getCenter();
+            assertEquals(emptyCenter.x, mountedCenter.x, 1e-9, "X center shifted on " + dir);
+            assertEquals(emptyCenter.y, mountedCenter.y, 1e-9, "Y center shifted on " + dir);
+            assertEquals(emptyCenter.z, mountedCenter.z, 1e-9, "Z center shifted on " + dir);
+        }
     }
 
     @Test

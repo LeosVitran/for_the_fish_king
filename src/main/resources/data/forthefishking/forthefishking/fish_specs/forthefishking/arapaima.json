@@ -1,0 +1,8 @@
+{
+  "min_length": 75.0,
+  "avg_length": 165.0,
+  "max_length": 320.0,
+  "density_k": 0.0092,
+  "model": "forthefishking:specimen/arapaima",
+  "base_model_length_cm": 110.0
+}

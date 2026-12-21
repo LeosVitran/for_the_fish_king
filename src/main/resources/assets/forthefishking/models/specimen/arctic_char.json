@@ -1,0 +1,7 @@
+{
+  "parent": "forthefishking:specimen/template_streamlined",
+  "textures": {
+    "0": "forthefishking:specimen/arctic_char",
+    "particle": "forthefishking:specimen/arctic_char"
+  }
+}

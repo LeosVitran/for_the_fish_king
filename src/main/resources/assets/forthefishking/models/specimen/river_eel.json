@@ -1,0 +1,7 @@
+{
+  "parent": "forthefishking:specimen/template_slender",
+  "textures": {
+    "0": "forthefishking:specimen/river_eel",
+    "particle": "forthefishking:specimen/river_eel"
+  }
+}

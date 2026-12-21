@@ -1,0 +1,8 @@
+{
+  "min_length": 20.0,
+  "avg_length": 48.0,
+  "max_length": 105.0,
+  "density_k": 0.0115,
+  "model": "forthefishking:specimen/rainbow_trout",
+  "base_model_length_cm": 48.0
+}

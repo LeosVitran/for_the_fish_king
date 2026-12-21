@@ -18,8 +18,10 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterItemDecorationsEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
@@ -34,17 +36,26 @@ public class ForTheFishKingClient {
                 CatchDecisionHud::onBiteHintReceived
         );
 
-        modEventBus.addListener(ModKeyMappings::onRegisterKeyMappings);
         modEventBus.addListener(SpecimenModelRegistry::onRegisterAdditionalModels);
         modEventBus.addListener(this::onRegisterGuiLayers);
         modEventBus.addListener(this::onRegisterRenderers);
         modEventBus.addListener(this::onRegisterClientExtensions);
         modEventBus.addListener(this::onRegisterItemDecorations);
 
+        NeoForge.EVENT_BUS.addListener(this::onRegisterClientCommands);
+        NeoForge.EVENT_BUS.addListener(this::onScreenMouseClick);
         NeoForge.EVENT_BUS.addListener(this::onClientTick);
         NeoForge.EVENT_BUS.addListener(this::onClientLoggingOut);
 
         ForTheFishKing.LOGGER.info("Initialized For the Fish King! client module");
+    }
+
+    private void onRegisterClientCommands(RegisterClientCommandsEvent event) {
+        CatchDecisionHud.registerClientCommands(event);
+    }
+
+    private void onScreenMouseClick(ScreenEvent.MouseButtonPressed.Pre event) {
+        CatchDecisionHud.onScreenMouseClick(event);
     }
 
     private void onRegisterGuiLayers(RegisterGuiLayersEvent event) {

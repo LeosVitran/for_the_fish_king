@@ -1,5 +1,6 @@
 package com.forthefishking;
 
+import com.forthefishking.compat.VillagerTradeHandler;
 import com.forthefishking.config.ModClientConfig;
 import com.forthefishking.config.ModServerConfig;
 import com.forthefishking.data.FishSpecManager;
@@ -9,6 +10,7 @@ import com.forthefishking.registry.ModCreativeTabs;
 import com.forthefishking.registry.ModDataComponents;
 import com.forthefishking.registry.ModEntities;
 import com.forthefishking.registry.ModItems;
+import com.forthefishking.registry.ModLootModifiers;
 import com.forthefishking.registry.ModSounds;
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
@@ -31,6 +33,7 @@ public class ForTheFishKing {
         ModEntities.register(modEventBus);
         ModCreativeTabs.register(modEventBus);
         ModSounds.register(modEventBus);
+        ModLootModifiers.register(modEventBus);
         ModNetworking.register(modEventBus);
 
         modContainer.registerConfig(ModConfig.Type.SERVER, ModServerConfig.SPEC);
@@ -38,6 +41,7 @@ public class ForTheFishKing {
 
         NeoForge.EVENT_BUS.addListener(this::onAddReloadListeners);
         NeoForge.EVENT_BUS.register(new FishingInterceptHandler());
+        NeoForge.EVENT_BUS.register(new VillagerTradeHandler());
 
         LOGGER.info("Initialized For the Fish King! (mod_id={})", MOD_ID);
     }

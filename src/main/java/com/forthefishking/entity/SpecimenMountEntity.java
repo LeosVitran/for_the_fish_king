@@ -319,6 +319,11 @@ public class SpecimenMountEntity extends HangingEntity {
     }
 
     @Override
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+        // Wall mounts stay permanently anchored to their supporting BlockPos and never interpolate across blocks.
+    }
+
+    @Override
     public Packet<ClientGamePacketListener> getAddEntityPacket(ServerEntity serverEntity) {
         return new ClientboundAddEntityPacket(this, this.direction.get3DDataValue(), this.getPos());
     }
@@ -326,7 +331,9 @@ public class SpecimenMountEntity extends HangingEntity {
     @Override
     public void recreateFromPacket(ClientboundAddEntityPacket packet) {
         super.recreateFromPacket(packet);
+        this.pos = BlockPos.containing(packet.getX(), packet.getY(), packet.getZ());
         Direction dir = Direction.from3DDataValue(packet.getData());
         this.setDirection(dir.getAxis().isHorizontal() ? dir : Direction.NORTH);
+        this.syncPacketPositionCodec(this.getX(), this.getY(), this.getZ());
     }
 }

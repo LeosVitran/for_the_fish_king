@@ -1,0 +1,8 @@
+{
+  "min_length": 22.0,
+  "avg_length": 52.0,
+  "max_length": 112.0,
+  "density_k": 0.0112,
+  "model": "forthefishking:specimen/arctic_char",
+  "base_model_length_cm": 52.0
+}

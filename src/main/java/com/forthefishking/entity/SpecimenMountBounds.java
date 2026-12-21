@@ -6,19 +6,18 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * Pure wall-aligned bounding box calculations for {@link SpecimenMountEntity}.
- * Expands width & height along the wall plane according to real fish length while locking
- * perpendicular depth to 0.15..0.25 blocks so giant fish remain easy to inspect without obstructing movement.
+ * Expands width & height along the wall plane according to real fish length while keeping
+ * perpendicular wall thickness constant ({@link #WALL_DEPTH} = 0.20 blocks, strictly in 0.15..0.25)
+ * so the entity center never shifts across block boundaries when mounting or unmounting fish.
  */
 public final class SpecimenMountBounds {
     public static final double PLAQUE_WIDTH = 0.875;   // 14 px
     public static final double PLAQUE_HEIGHT = 0.625;  // 10 px
-    public static final double PLAQUE_DEPTH = 0.125;   // 2 px
+    public static final double WALL_DEPTH = 0.20;      // constant thin profile (strictly in 0.15..0.25)
 
     public static final double BASE_FISH_SPAN_BLOCKS = 0.90;
     public static final double BASE_FISH_HEIGHT_BLOCKS = 0.46;
 
-    public static final double MIN_FISH_DEPTH = 0.15;
-    public static final double MAX_FISH_DEPTH = 0.25;
     public static final double MAX_WALL_WIDTH = 4.20;
     public static final double MAX_WALL_HEIGHT = 2.00;
     public static final double CULLING_INFLATE = 0.65;
@@ -37,15 +36,12 @@ public final class SpecimenMountBounds {
 
         double width;
         double height;
-        double depth;
         if (fishScale <= 0.0f) {
             width = PLAQUE_WIDTH;
             height = PLAQUE_HEIGHT;
-            depth = PLAQUE_DEPTH;
         } else {
             width = clamp(Math.max(PLAQUE_WIDTH, BASE_FISH_SPAN_BLOCKS * fishScale), PLAQUE_WIDTH, MAX_WALL_WIDTH);
             height = clamp(Math.max(PLAQUE_HEIGHT, BASE_FISH_HEIGHT_BLOCKS * fishScale), PLAQUE_HEIGHT, MAX_WALL_HEIGHT);
-            depth = clamp(0.16 + 0.03 * fishScale, MIN_FISH_DEPTH, MAX_FISH_DEPTH);
         }
 
         double centerY = pos.getY() + 0.5;
@@ -56,22 +52,22 @@ public final class SpecimenMountBounds {
             case SOUTH -> {
                 double cx = pos.getX() + 0.5;
                 double wallZ = pos.getZ();
-                yield new AABB(cx - halfW, centerY - halfH, wallZ, cx + halfW, centerY + halfH, wallZ + depth);
+                yield new AABB(cx - halfW, centerY - halfH, wallZ, cx + halfW, centerY + halfH, wallZ + WALL_DEPTH);
             }
             case NORTH -> {
                 double cx = pos.getX() + 0.5;
                 double wallZ = pos.getZ() + 1.0;
-                yield new AABB(cx - halfW, centerY - halfH, wallZ - depth, cx + halfW, centerY + halfH, wallZ);
+                yield new AABB(cx - halfW, centerY - halfH, wallZ - WALL_DEPTH, cx + halfW, centerY + halfH, wallZ);
             }
             case EAST -> {
                 double wallX = pos.getX();
                 double cz = pos.getZ() + 0.5;
-                yield new AABB(wallX, centerY - halfH, cz - halfW, wallX + depth, centerY + halfH, cz + halfW);
+                yield new AABB(wallX, centerY - halfH, cz - halfW, wallX + WALL_DEPTH, centerY + halfH, cz + halfW);
             }
             case WEST -> {
                 double wallX = pos.getX() + 1.0;
                 double cz = pos.getZ() + 0.5;
-                yield new AABB(wallX - depth, centerY - halfH, cz - halfW, wallX, centerY + halfH, cz + halfW);
+                yield new AABB(wallX - WALL_DEPTH, centerY - halfH, cz - halfW, wallX, centerY + halfH, cz + halfW);
             }
             default -> new AABB(pos);
         };

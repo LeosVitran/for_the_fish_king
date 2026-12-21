@@ -1,0 +1,8 @@
+{
+  "min_length": 45.0,
+  "avg_length": 105.0,
+  "max_length": 210.0,
+  "density_k": 0.0018,
+  "model": "forthefishking:specimen/hairtail",
+  "base_model_length_cm": 95.0
+}

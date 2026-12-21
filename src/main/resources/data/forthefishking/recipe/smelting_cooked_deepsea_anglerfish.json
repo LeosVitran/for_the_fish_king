@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smelting",
+  "category": "food",
+  "cookingtime": 200,
+  "experience": 0.35,
+  "ingredient": {
+    "item": "forthefishking:deepsea_anglerfish"
+  },
+  "result": {
+    "id": "forthefishking:cooked_deepsea_anglerfish"
+  }
+}

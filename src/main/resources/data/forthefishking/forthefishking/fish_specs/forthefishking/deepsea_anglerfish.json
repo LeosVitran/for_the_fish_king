@@ -1,0 +1,8 @@
+{
+  "min_length": 18.0,
+  "avg_length": 42.0,
+  "max_length": 95.0,
+  "density_k": 0.0220,
+  "model": "forthefishking:specimen/deepsea_anglerfish",
+  "base_model_length_cm": 42.0
+}

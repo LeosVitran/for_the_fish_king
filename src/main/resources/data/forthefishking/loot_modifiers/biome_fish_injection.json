@@ -1,0 +1,9 @@
+{
+  "type": "forthefishking:biome_fish_injection",
+  "conditions": [
+    {
+      "condition": "neoforge:loot_table_id",
+      "loot_table_id": "minecraft:gameplay/fishing/fish"
+    }
+  ]
+}

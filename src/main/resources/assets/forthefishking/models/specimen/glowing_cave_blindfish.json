@@ -1,0 +1,7 @@
+{
+  "parent": "forthefishking:specimen/template_deep_bodied",
+  "textures": {
+    "0": "forthefishking:specimen/glowing_cave_blindfish",
+    "particle": "forthefishking:specimen/glowing_cave_blindfish"
+  }
+}
