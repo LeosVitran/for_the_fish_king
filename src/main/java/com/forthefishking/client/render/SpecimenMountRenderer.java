@@ -1,5 +1,6 @@
 package com.forthefishking.client.render;
 
+import com.forthefishking.config.ModClientConfig;
 import com.forthefishking.core.FishVariant;
 import com.forthefishking.core.MountMaterial;
 import com.forthefishking.core.SpecimenData;
@@ -105,10 +106,10 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
         // 1. Render 3D wall plaque (when a fish is mounted on Gilded King, use base plaque so crown elevates cleanly above fish)
         ResourceLocation plaqueModelId = useDynamicCrown
                 ? SpecimenModelRegistry.GILDED_KING_MOUNT_BASE_MODEL
-                : ResourceLocation.parse(material.modelPath());
+                : material.modelLocation();
         BakedModel plaqueModel = SpecimenModelRegistry.getBakedModel(plaqueModelId);
         if (plaqueModel == null && useDynamicCrown) {
-            plaqueModel = SpecimenModelRegistry.getBakedModel(ResourceLocation.parse(material.modelPath()));
+            plaqueModel = SpecimenModelRegistry.getBakedModel(material.modelLocation());
         }
         if (plaqueModel != null) {
             poseStack.pushPose();
@@ -138,10 +139,14 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
             resolvedSpec = spec;
             float targetBlocks = FishSpec.computeMetricLengthBlocks(data.lengthCm()) * spec.renderScaleMultiplier();
 
-            // Level 1: Universal 3D Living Entity rendering (GeckoLib + Vanilla + Modded entities)
-            fishExtent = TrophyEntityRenderer.tryRender(
-                    entity.level(), data, spec, entity.isFlipped(), animTime, poseStack, bufferSource, packedLight
-            );
+            // Level 1: Universal 3D Living Entity rendering (GeckoLib + Vanilla + Modded entities) within LOD range
+            int lodDist = ModClientConfig.ENTITY_TROPHY_LOD_DISTANCE.get();
+            double distSqr = this.entityRenderDispatcher.distanceToSqr(entity);
+            if (distSqr <= (double) lodDist * (double) lodDist) {
+                fishExtent = TrophyEntityRenderer.tryRender(
+                        entity.level(), data, spec, entity.isFlipped(), animTime, poseStack, bufferSource, packedLight
+                );
+            }
 
             // Level 2: Dedicated or template Blockbench 3D JSON model
             if (fishExtent == null && spec.model().isPresent()) {

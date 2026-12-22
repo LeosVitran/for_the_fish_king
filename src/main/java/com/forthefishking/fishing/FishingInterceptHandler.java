@@ -173,7 +173,7 @@ public final class FishingInterceptHandler {
 
     @SubscribeEvent
     public void onServerStopping(ServerStoppingEvent event) {
-        PendingCatchManager.INSTANCE.clearAll();
+        PendingCatchManager.INSTANCE.settleAllOnlineAndClear(event.getServer());
         BiteHintTracker.INSTANCE.clearAll();
     }
 

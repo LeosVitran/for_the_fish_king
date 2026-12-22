@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ByIdMap;
 import net.minecraft.util.StringRepresentable;
 
@@ -32,12 +33,14 @@ public enum MountMaterial implements StringRepresentable {
 
     private final String serializedName;
     private final String modelPath;
+    private final ResourceLocation modelLocation;
     private final String itemId;
     private final boolean prestigious;
 
     MountMaterial(String serializedName, String modelPath, String itemId, boolean prestigious) {
         this.serializedName = serializedName;
         this.modelPath = modelPath;
+        this.modelLocation = ResourceLocation.parse(modelPath);
         this.itemId = itemId;
         this.prestigious = prestigious;
     }
@@ -49,6 +52,10 @@ public enum MountMaterial implements StringRepresentable {
 
     public String modelPath() {
         return modelPath;
+    }
+
+    public ResourceLocation modelLocation() {
+        return modelLocation;
     }
 
     public String itemId() {

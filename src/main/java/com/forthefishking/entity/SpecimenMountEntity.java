@@ -57,6 +57,10 @@ public class SpecimenMountEntity extends HangingEntity {
     private static final String TAG_FLIPPED = "Flipped";
     private static final String TAG_SPECIMEN = "Specimen";
 
+    // Cached decoded data & metric scale to avoid per-tick DataComponent & FishSpec lookups on 50+ mount walls
+    private Optional<SpecimenData> cachedSpecimenData;
+    private float cachedFishRenderScale = Float.NaN;
+
     public SpecimenMountEntity(EntityType<? extends SpecimenMountEntity> entityType, Level level) {
         super(entityType, level);
     }
@@ -79,7 +83,10 @@ public class SpecimenMountEntity extends HangingEntity {
     }
 
     public Optional<SpecimenData> getSpecimenData() {
-        return FishSpecimenItem.getSpecimenData(getSpecimenStack());
+        if (cachedSpecimenData == null) {
+            cachedSpecimenData = FishSpecimenItem.getSpecimenData(getSpecimenStack());
+        }
+        return cachedSpecimenData;
     }
 
     public boolean hasSpecimen() {
@@ -89,7 +96,13 @@ public class SpecimenMountEntity extends HangingEntity {
     public void setSpecimenStack(ItemStack stack) {
         ItemStack copy = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1);
         this.entityData.set(DATA_SPECIMEN, copy);
+        invalidateSpecimenCache();
         this.recalculateBoundingBox();
+    }
+
+    private void invalidateSpecimenCache() {
+        this.cachedSpecimenData = null;
+        this.cachedFishRenderScale = Float.NaN;
     }
 
     public MountMaterial getMountMaterial() {
@@ -112,13 +125,18 @@ public class SpecimenMountEntity extends HangingEntity {
      * Returns the wall display scale factor for the mounted fish, or {@code 0} when empty.
      */
     public float getFishRenderScale() {
+        if (!Float.isNaN(cachedFishRenderScale)) {
+            return cachedFishRenderScale;
+        }
         Optional<SpecimenData> dataOpt = getSpecimenData();
         if (dataOpt.isEmpty()) {
+            cachedFishRenderScale = 0.0f;
             return 0.0f;
         }
         SpecimenData data = dataOpt.get();
         FishSpec spec = FishSpecManager.INSTANCE.resolve(data.sourceItem());
-        return spec.computeWallScale(data.lengthCm());
+        cachedFishRenderScale = spec.computeWallScale(data.lengthCm());
+        return cachedFishRenderScale;
     }
 
     @Override
@@ -142,6 +160,7 @@ public class SpecimenMountEntity extends HangingEntity {
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
         if (DATA_SPECIMEN.equals(key)) {
+            invalidateSpecimenCache();
             this.recalculateBoundingBox();
         }
     }

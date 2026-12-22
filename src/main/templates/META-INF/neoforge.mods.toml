@@ -6,8 +6,11 @@ license="${mod_license}"
 modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
+displayURL="https://github.com/LeosVitran/for_the_fish_king"
 authors="${mod_authors}"
 description='''${mod_description}'''
+
+issueTrackerURL="https://github.com/LeosVitran/for_the_fish_king/issues"
 
 [[mixins]]
 config="${mod_id}.mixins.json"

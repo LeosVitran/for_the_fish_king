@@ -28,6 +28,7 @@ public class SpecimenCaseMenu extends AbstractContainerMenu {
     private final ItemStack caseStack;
     private final int lockedPlayerSlot;
     private final SimpleContainer caseContainer;
+    private boolean loadingContents;
 
     public SpecimenCaseMenu(int containerId, Inventory playerInventory, FriendlyByteBuf extraData) {
         this(containerId, playerInventory, extraData.readVarInt());
@@ -41,7 +42,9 @@ public class SpecimenCaseMenu extends AbstractContainerMenu {
             @Override
             public void setChanged() {
                 super.setChanged();
-                saveToCaseStack();
+                if (!loadingContents) {
+                    saveToCaseStack();
+                }
             }
         };
 
@@ -90,11 +93,16 @@ public class SpecimenCaseMenu extends AbstractContainerMenu {
         if (caseStack.isEmpty()) {
             return;
         }
-        ItemContainerContents contents = caseStack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
-        NonNullList<ItemStack> loaded = NonNullList.withSize(CASE_SLOTS, ItemStack.EMPTY);
-        contents.copyInto(loaded);
-        for (int i = 0; i < CASE_SLOTS; i++) {
-            caseContainer.setItem(i, loaded.get(i));
+        loadingContents = true;
+        try {
+            ItemContainerContents contents = caseStack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
+            NonNullList<ItemStack> loaded = NonNullList.withSize(CASE_SLOTS, ItemStack.EMPTY);
+            contents.copyInto(loaded);
+            for (int i = 0; i < CASE_SLOTS; i++) {
+                caseContainer.setItem(i, loaded.get(i));
+            }
+        } finally {
+            loadingContents = false;
         }
     }
 
@@ -111,8 +119,10 @@ public class SpecimenCaseMenu extends AbstractContainerMenu {
 
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
-        if (clickType == ClickType.SWAP && button == lockedPlayerSlot) {
-            return;
+        if (clickType == ClickType.SWAP) {
+            if (button == lockedPlayerSlot || (lockedPlayerSlot == Inventory.SLOT_OFFHAND && button == 40)) {
+                return;
+            }
         }
         if (slotId >= 0 && slotId < this.slots.size()) {
             Slot slot = this.slots.get(slotId);
@@ -160,7 +170,10 @@ public class SpecimenCaseMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return !caseStack.isEmpty() && caseStack.getItem() instanceof SpecimenCaseItem;
+        ItemStack liveStack = resolveCaseStack(player.getInventory(), lockedPlayerSlot);
+        return !caseStack.isEmpty()
+                && liveStack == caseStack
+                && caseStack.getItem() instanceof SpecimenCaseItem;
     }
 
     @Override

@@ -4,8 +4,6 @@ import com.forthefishking.ForTheFishKing;
 import com.forthefishking.config.ModServerConfig;
 import com.forthefishking.core.SpecimenData;
 import com.forthefishking.item.FishSpecimenItem;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -28,10 +26,6 @@ import java.util.function.BiConsumer;
 public final class PendingCatchManager {
     public static final PendingCatchManager INSTANCE = new PendingCatchManager();
 
-    private static final String RECORDS_TAG = "forthefishking_personal_records";
-    private static final String KEY_BEST_LENGTH = "best_length";
-    private static final String KEY_BEST_WEIGHT = "best_weight";
-
     private final Map<UUID, PendingCatch> pendingByPlayer = new ConcurrentHashMap<>();
     private volatile BiConsumer<ServerPlayer, PendingCatch> dispatchHandler = (player, pending) -> {};
 
@@ -49,37 +43,8 @@ public final class PendingCatchManager {
         return Optional.ofNullable(pendingByPlayer.get(playerUuid));
     }
 
-    /**
-     * Checks and updates the player's persistent personal length/weight records for this species.
-     *
-     * @return {@code true} if either the longest or heaviest record was broken (or first catch of this species)
-     */
-    public boolean checkAndUpdatePersonalRecord(ServerPlayer player, SpecimenData data) {
-        CompoundTag persistent = player.getPersistentData();
-        CompoundTag recordsRoot = persistent.getCompound(RECORDS_TAG);
-        String key = data.sourceItem().toString();
-        CompoundTag speciesTag = recordsRoot.getCompound(key);
-
-        float prevLength = speciesTag.getFloat(KEY_BEST_LENGTH);
-        float prevWeight = speciesTag.getFloat(KEY_BEST_WEIGHT);
-
-        boolean brokeLength = data.lengthCm() > prevLength;
-        boolean brokeWeight = data.weightGrams() > prevWeight;
-        boolean isFirstCatch = prevLength <= 0.0f && prevWeight <= 0.0f;
-
-        if (brokeLength) {
-            speciesTag.putFloat(KEY_BEST_LENGTH, data.lengthCm());
-        }
-        if (brokeWeight) {
-            speciesTag.putFloat(KEY_BEST_WEIGHT, data.weightGrams());
-        }
-        if (brokeLength || brokeWeight) {
-            recordsRoot.put(key, speciesTag);
-            persistent.put(RECORDS_TAG, recordsRoot);
-        }
-
-        // First catch establishes a baseline; breaking an existing record or landing a Fish King counts as record
-        return !isFirstCatch && (brokeLength || brokeWeight);
+    public int activePendingCount() {
+        return pendingByPlayer.size();
     }
 
     /**
@@ -191,6 +156,22 @@ public final class PendingCatchManager {
                 deliverItem(player, pending.rawFishStack().copy(), false);
             }
         }
+    }
+
+    /**
+     * Gracefully settles every unresolved pending catch for online players before server shutdown
+     * so no caught fish is ever lost during restarts.
+     */
+    public void settleAllOnlineAndClear(MinecraftServer server) {
+        if (server != null && !pendingByPlayer.isEmpty()) {
+            for (UUID playerUuid : List.copyOf(pendingByPlayer.keySet())) {
+                ServerPlayer player = server.getPlayerList().getPlayer(playerUuid);
+                if (player != null) {
+                    settleFallback(player, false);
+                }
+            }
+        }
+        pendingByPlayer.clear();
     }
 
     public void clearAll() {
