@@ -35,11 +35,26 @@ public final class ModCreativeTabs {
                             output.accept(ModItems.mountItem(mat).get());
                         }
 
-                        // Sample vanilla trophy specimens across tiers & realistic/fantasy morph variants
+                        // Everyday natural colorations + rare realistic & ultra-rare fantasy showcase specimens
+                        output.accept(FishSpecimenItem.createStack(new SpecimenData(
+                                ResourceLocation.withDefaultNamespace("cod"),
+                                100.0f, 10500.0f, FishTier.LARGE, "Fish King", 1L,
+                                ResourceLocation.withDefaultNamespace("ocean"), false, FishVariant.AZURE
+                        )));
+                        output.accept(FishSpecimenItem.createStack(new SpecimenData(
+                                ResourceLocation.withDefaultNamespace("cod"),
+                                100.0f, 10500.0f, FishTier.LARGE, "Fish King", 1L,
+                                ResourceLocation.withDefaultNamespace("ocean"), false, FishVariant.CORAL
+                        )));
+                        output.accept(FishSpecimenItem.createStack(new SpecimenData(
+                                ResourceLocation.withDefaultNamespace("cod"),
+                                100.0f, 10500.0f, FishTier.LARGE, "Fish King", 1L,
+                                ResourceLocation.withDefaultNamespace("ocean"), false, FishVariant.VERDANT
+                        )));
                         output.accept(FishSpecimenItem.createStack(new SpecimenData(
                                 ResourceLocation.withDefaultNamespace("cod"),
                                 136.5f, 26700.0f, FishTier.FISH_KING, "Fish King", 1L,
-                                ResourceLocation.withDefaultNamespace("ocean"), true, FishVariant.NORMAL
+                                ResourceLocation.withDefaultNamespace("ocean"), true, FishVariant.SILVER
                         )));
                         output.accept(FishSpecimenItem.createStack(new SpecimenData(
                                 ResourceLocation.withDefaultNamespace("salmon"),

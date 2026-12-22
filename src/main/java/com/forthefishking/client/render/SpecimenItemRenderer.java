@@ -1,5 +1,6 @@
 package com.forthefishking.client.render;
 
+import com.forthefishking.core.FishVariant;
 import com.forthefishking.core.SpecimenData;
 import com.forthefishking.item.FishSpecimenItem;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -79,20 +80,24 @@ public class SpecimenItemRenderer extends BlockEntityWithoutLevelRenderer {
             sourceFish = FALLBACK_FISH;
         }
 
-        // Slight visual size hint in inventory for Fish Kings
+        // Slight visual size hint in inventory for Fish Kings + apply specimen's color/morph tint directly to the icon!
         Optional<SpecimenData> dataOpt = FishSpecimenItem.getSpecimenData(stack);
+        FishVariant variant = dataOpt.map(SpecimenData::variant).orElse(FishVariant.NORMAL);
         float fishScale = dataOpt.map(d -> d.tier().isFishKing() ? 0.84f : 0.76f).orElse(0.76f);
+        float animTime = mc.level != null ? (mc.level.getGameTime() % 24000L) : 0.0f;
+        MultiBufferSource fishBuffer = TintedMultiBufferSource.wrapIfNeeded(bufferSource, variant, animTime);
+        int fishLight = TintedMultiBufferSource.adjustPackedLight(packedLight, variant);
 
         poseStack.pushPose();
         poseStack.translate(0.0, 0.01, 0.06);
-        poseStack.scale(fishScale, fishScale, 0.85f);
+        poseStack.scale(fishScale, fishScale * variant.heightScale(), 0.85f);
         itemRenderer.renderStatic(
                 sourceFish,
                 ItemDisplayContext.FIXED,
-                packedLight,
+                fishLight,
                 OverlayTexture.NO_OVERLAY,
                 poseStack,
-                bufferSource,
+                fishBuffer,
                 mc.level,
                 0
         );

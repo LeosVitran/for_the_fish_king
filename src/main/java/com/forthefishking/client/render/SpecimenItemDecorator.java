@@ -56,7 +56,7 @@ public final class SpecimenItemDecorator implements IItemDecorator {
             guiGraphics.fill(xOffset + 13, yOffset + 2, xOffset + 14, yOffset + 3, 0xFFFFFFFF);
         }
 
-        // Bottom-left variant gem marker (distinct diamond for ultra-rare fantasy, crisp pip for realistic morphs)
+        // Bottom-left variant marker: glowing diamond for fantasy, bright pip for realistic morph, clean dot for natural color
         FishVariant variant = data.variant();
         if (variant.isVariant()) {
             int varColor = 0xFF000000 | (variant.colorRgb() & 0xFFFFFF);
@@ -69,10 +69,12 @@ public final class SpecimenItemDecorator implements IItemDecorator {
                 guiGraphics.fill(gx, gy + 2, gx + 5, gy + 3, varColor);
                 guiGraphics.fill(gx + 1, gy + 1, gx + 4, gy + 4, varColor);
                 guiGraphics.fill(gx + 2, gy + 2, gx + 3, gy + 3, 0xFFFFFFFF);
-            } else {
-                guiGraphics.fill(xOffset + 1, yOffset + 12, xOffset + 4, yOffset + 15, 0xCC18120D);
+            } else if (variant.isRealistic()) {
                 guiGraphics.fill(xOffset + 1, yOffset + 12, xOffset + 4, yOffset + 15, varColor);
                 guiGraphics.fill(xOffset + 2, yOffset + 13, xOffset + 3, yOffset + 14, 0xFFFFFFFF);
+            } else {
+                // Clean 2x2 natural color swatch dot in bottom-left
+                guiGraphics.fill(xOffset + 1, yOffset + 13, xOffset + 3, yOffset + 15, varColor);
             }
         }
 

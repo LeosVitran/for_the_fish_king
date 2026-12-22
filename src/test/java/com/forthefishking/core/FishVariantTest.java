@@ -36,20 +36,31 @@ class FishVariantTest {
                 + counts.get(FishVariant.CELESTIAL)) / (double) samples;
         double realisticRate = (counts.get(FishVariant.PLUMP)
                 + counts.get(FishVariant.SLENDER)
+                + counts.get(FishVariant.CRIMSON)
                 + counts.get(FishVariant.ALBINO)
                 + counts.get(FishVariant.MELANISTIC)
                 + counts.get(FishVariant.GOLDEN)) / (double) samples;
+        double commonColorRate = (counts.get(FishVariant.SILVER)
+                + counts.get(FishVariant.AZURE)
+                + counts.get(FishVariant.VERDANT)
+                + counts.get(FishVariant.AMBER)
+                + counts.get(FishVariant.CORAL)
+                + counts.get(FishVariant.INDIGO)
+                + counts.get(FishVariant.BRONZE)) / (double) samples;
         double normalRate = counts.get(FishVariant.NORMAL) / (double) samples;
 
         // Ultra-rare fantasy morphs ~0.50% (strictly under 1.0%)
         assertTrue(fantasyRate > 0.0035 && fantasyRate < 0.0070,
                 "Expected ~0.50% fantasy morph rate, got " + fantasyRate);
-        // Realistic morphs ~10.0%
-        assertTrue(realisticRate > 0.090 && realisticRate < 0.112,
-                "Expected ~10.0% realistic morph rate, got " + realisticRate);
-        // Normal fish ~89.5%
-        assertTrue(normalRate > 0.880 && normalRate < 0.910,
-                "Expected ~89.5% normal rate, got " + normalRate);
+        // Rare realistic morphs ~12.5%
+        assertTrue(realisticRate > 0.115 && realisticRate < 0.135,
+                "Expected ~12.5% realistic morph rate, got " + realisticRate);
+        // Everyday natural colorations ~77.0% so nearly every caught fish gets a distinct natural color
+        assertTrue(commonColorRate > 0.740 && commonColorRate < 0.800,
+                "Expected ~77% everyday natural coloration rate, got " + commonColorRate);
+        // Original palette ~10.0%
+        assertTrue(normalRate > 0.085 && normalRate < 0.115,
+                "Expected ~10% original palette rate, got " + normalRate);
         // Celestial is the rarest of all
         assertTrue(counts.get(FishVariant.CELESTIAL) < counts.get(FishVariant.ABYSSAL));
         assertTrue(counts.get(FishVariant.ABYSSAL) < counts.get(FishVariant.STARLIGHT));
@@ -82,11 +93,14 @@ class FishVariantTest {
                 50.0f, 1300.0f, FishTier.COMMON, "Player", 1L,
                 ResourceLocation.withDefaultNamespace("ocean"), false, FishVariant.NORMAL
         );
+        SpecimenData commonAzure = commonNormal.withVariant(FishVariant.AZURE);
         SpecimenData commonAlbino = commonNormal.withVariant(FishVariant.ALBINO);
         SpecimenData commonStarlight = commonNormal.withVariant(FishVariant.STARLIGHT);
 
         assertEquals(CatchDecisionPolicy.Action.AUTO_FILLET,
                 CatchDecisionPolicy.evaluate(ModClientConfig.CatchDecisionMode.SMART_PROMPT, commonNormal));
+        assertEquals(CatchDecisionPolicy.Action.AUTO_FILLET,
+                CatchDecisionPolicy.evaluate(ModClientConfig.CatchDecisionMode.SMART_PROMPT, commonAzure));
         assertEquals(CatchDecisionPolicy.Action.PROMPT,
                 CatchDecisionPolicy.evaluate(ModClientConfig.CatchDecisionMode.SMART_PROMPT, commonAlbino));
         assertEquals(CatchDecisionPolicy.Action.PROMPT,

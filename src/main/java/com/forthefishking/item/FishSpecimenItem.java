@@ -106,11 +106,16 @@ public class FishSpecimenItem extends Item {
         tooltip.add(tierLine);
 
         if (data.variant().isVariant()) {
-            String varKey = data.variant().isFantasy()
-                    ? "tooltip.forthefishking.specimen.variant_fantasy"
-                    : "tooltip.forthefishking.specimen.variant_realistic";
+            String varKey = switch (data.variant().category()) {
+                case FANTASY -> "tooltip.forthefishking.specimen.variant_fantasy";
+                case REALISTIC -> "tooltip.forthefishking.specimen.variant_realistic";
+                default -> "tooltip.forthefishking.specimen.variant_common";
+            };
             tooltip.add(Component.translatable(varKey, data.variant().displayName())
                     .withStyle(data.variant().isFantasy() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GRAY));
+        } else {
+            tooltip.add(Component.translatable("tooltip.forthefishking.specimen.variant_common", data.variant().displayName())
+                    .withStyle(ChatFormatting.GRAY));
         }
 
         tooltip.add(Component.translatable("tooltip.forthefishking.specimen.length",

@@ -21,7 +21,7 @@ public final class CatchDecisionPolicy {
         return switch (mode) {
             case ALWAYS_PROMPT -> Action.PROMPT;
             case SMART_PROMPT -> {
-                if (data.tier().isLargeOrAbove() || data.isPersonalRecord() || data.variant().isVariant()) {
+                if (data.tier().isLargeOrAbove() || data.isPersonalRecord() || data.variant().isRareMorph()) {
                     yield Action.PROMPT;
                 }
                 yield Action.AUTO_FILLET;
