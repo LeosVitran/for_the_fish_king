@@ -10,10 +10,8 @@ import com.forthefishking.registry.ModEntities;
 import com.forthefishking.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
-import org.joml.Vector3f;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
@@ -266,17 +264,6 @@ public class SpecimenMountEntity extends HangingEntity {
         this.playSound(SoundEvents.ITEM_FRAME_PLACE, 1.0f, 1.0f);
     }
 
-    private static final DustParticleOptions ROYAL_GOLD_DUST =
-            new DustParticleOptions(new Vector3f(1.0f, 0.84f, 0.22f), 1.15f);
-    private static final DustParticleOptions STARLIGHT_DUST =
-            new DustParticleOptions(new Vector3f(0.62f, 0.90f, 1.0f), 1.0f);
-    private static final DustParticleOptions ABYSSAL_DUST =
-            new DustParticleOptions(new Vector3f(0.58f, 0.24f, 0.95f), 1.05f);
-    private static final DustParticleOptions CELESTIAL_DUST =
-            new DustParticleOptions(new Vector3f(1.0f, 0.95f, 0.62f), 1.25f);
-    private static final DustParticleOptions PEARL_DUST =
-            new DustParticleOptions(new Vector3f(1.0f, 0.94f, 0.96f), 0.75f);
-
     @Override
     public void tick() {
         super.tick();
@@ -288,7 +275,7 @@ public class SpecimenMountEntity extends HangingEntity {
             return;
         }
         SpecimenData data = dataOpt.get();
-        if (this.tickCount % 3 == 0 && getMountMaterial().isPrestigious() && data.tier().isFishKing()) {
+        if (this.tickCount % 5 == 0 && getMountMaterial().isPrestigious() && data.tier().isFishKing()) {
             spawnRoyalFishKingAura();
         }
         if (data.variant().hasAmbientParticles()) {
@@ -297,7 +284,7 @@ public class SpecimenMountEntity extends HangingEntity {
     }
 
     private void spawnVariantAmbientAura(FishVariant variant) {
-        int interval = variant.isFantasy() ? 4 : 14;
+        int interval = variant.isFantasy() ? 6 : 16;
         if (this.tickCount % interval != 0) {
             return;
         }
@@ -307,33 +294,32 @@ public class SpecimenMountEntity extends HangingEntity {
         double nz = facing.getStepZ();
         double centerX = (box.minX + box.maxX) * 0.5;
         double centerZ = (box.minZ + box.maxZ) * 0.5;
-        double frontOffset = 0.22 + this.random.nextDouble() * 0.18;
+        double frontOffset = 0.22 + this.random.nextDouble() * 0.16;
         double lateralSpan = facing.getAxis() == Direction.Axis.Z ? box.getXsize() : box.getZsize();
         double lateralJitter = (this.random.nextDouble() - 0.5) * Math.max(0.65, lateralSpan * 0.88);
         double px = centerX + nx * frontOffset + (facing.getAxis() == Direction.Axis.Z ? lateralJitter : 0.0);
         double pz = centerZ + nz * frontOffset + (facing.getAxis() == Direction.Axis.X ? lateralJitter : 0.0);
         double py = box.minY + this.random.nextDouble() * (box.getYsize() + 0.12);
 
+        // Crisp star/glint sparkles only (no smoky dust clouds)
         switch (variant) {
             case STARLIGHT -> {
-                this.level().addParticle(STARLIGHT_DUST, px, py, pz, 0.0, 0.02, 0.0);
-                if (this.tickCount % 8 == 0) {
-                    this.level().addParticle(ParticleTypes.END_ROD, px, py, pz, 0.0, 0.015, 0.0);
-                }
+                this.level().addParticle(
+                        this.tickCount % 12 == 0 ? ParticleTypes.END_ROD : ParticleTypes.GLOW,
+                        px, py, pz, 0.0, 0.015, 0.0
+                );
             }
             case ABYSSAL -> {
-                this.level().addParticle(ABYSSAL_DUST, px, py, pz, 0.0, 0.014, 0.0);
-                if (this.tickCount % 8 == 0) {
-                    this.level().addParticle(ParticleTypes.REVERSE_PORTAL, px, py, pz, nx * 0.01, 0.01, nz * 0.01);
-                }
+                this.level().addParticle(ParticleTypes.REVERSE_PORTAL, px, py, pz, nx * 0.008, 0.01, nz * 0.008);
             }
             case CELESTIAL -> {
-                this.level().addParticle(CELESTIAL_DUST, px, py, pz, nx * 0.006, 0.024, nz * 0.006);
-                this.level().addParticle(this.tickCount % 8 == 0 ? ParticleTypes.END_ROD : ParticleTypes.WAX_ON,
-                        px, py, pz, 0.0, 0.02, 0.0);
+                this.level().addParticle(
+                        this.tickCount % 12 == 0 ? ParticleTypes.END_ROD : ParticleTypes.WAX_ON,
+                        px, py, pz, 0.0, 0.018, 0.0
+                );
             }
             case GOLDEN -> this.level().addParticle(ParticleTypes.WAX_ON, px, py, pz, 0.0, 0.012, 0.0);
-            case ALBINO -> this.level().addParticle(PEARL_DUST, px, py, pz, 0.0, 0.01, 0.0);
+            case ALBINO -> this.level().addParticle(ParticleTypes.GLOW, px, py, pz, 0.0, 0.01, 0.0);
             default -> {}
         }
     }
@@ -346,26 +332,21 @@ public class SpecimenMountEntity extends HangingEntity {
         double centerX = (box.minX + box.maxX) * 0.5;
         double centerZ = (box.minZ + box.maxZ) * 0.5;
 
-        // Offset particles clearly in front of the mounted fish so they are never hidden inside the wall or fish body
-        double frontOffset = 0.24 + this.random.nextDouble() * 0.20;
+        // Crisp golden sparkles & white-gold star glints only (no dust/steam puffs)
+        double frontOffset = 0.24 + this.random.nextDouble() * 0.18;
         double lateralSpan = facing.getAxis() == Direction.Axis.Z ? box.getXsize() : box.getZsize();
         double lateralJitter = (this.random.nextDouble() - 0.5) * Math.max(0.75, lateralSpan * 0.92);
         double px = centerX + nx * frontOffset + (facing.getAxis() == Direction.Axis.Z ? lateralJitter : 0.0);
         double pz = centerZ + nz * frontOffset + (facing.getAxis() == Direction.Axis.X ? lateralJitter : 0.0);
-        double py = box.minY + this.random.nextDouble() * (box.getYsize() + 0.22);
+        double py = box.minY + this.random.nextDouble() * (box.getYsize() + 0.18);
 
-        // 1. Continuous golden dust shimmer rising along the Fish King's silhouette
-        this.level().addParticle(ROYAL_GOLD_DUST, px, py, pz, nx * 0.006, 0.022, nz * 0.006);
-
-        // 2. Alternating radiant white-gold star glints around the elevated crown & warm gilded sparks on the flank
-        if (this.tickCount % 6 == 0) {
+        if (this.tickCount % 10 == 0) {
             double crownX = centerX + nx * 0.28 + (facing.getAxis() == Direction.Axis.Z ? (this.random.nextDouble() - 0.5) * 0.45 : 0.0);
             double crownZ = centerZ + nz * 0.28 + (facing.getAxis() == Direction.Axis.X ? (this.random.nextDouble() - 0.5) * 0.45 : 0.0);
-            double crownY = box.maxY + 0.08 + this.random.nextDouble() * 0.28;
-            this.level().addParticle(ParticleTypes.END_ROD, crownX, crownY, crownZ, 0.0, 0.018, 0.0);
-        } else {
-            this.level().addParticle(ParticleTypes.WAX_ON, px, py, pz, nx * 0.005, 0.014, nz * 0.005);
+            double crownY = box.maxY + 0.08 + this.random.nextDouble() * 0.24;
+            this.level().addParticle(ParticleTypes.END_ROD, crownX, crownY, crownZ, 0.0, 0.016, 0.0);
         }
+        this.level().addParticle(ParticleTypes.WAX_ON, px, py, pz, nx * 0.004, 0.014, nz * 0.004);
     }
 
     @Override
