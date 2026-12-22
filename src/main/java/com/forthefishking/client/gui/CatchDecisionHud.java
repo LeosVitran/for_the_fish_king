@@ -1,5 +1,6 @@
 package com.forthefishking.client.gui;
 
+import com.forthefishking.client.ModKeyMappings;
 import com.forthefishking.config.ModClientConfig;
 import com.forthefishking.core.FishTier;
 import com.forthefishking.core.SpecimenData;
@@ -16,7 +17,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.commands.Commands;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -31,14 +31,12 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.UUID;
 
 /**
- * Zero-hotkey non-blocking catch decision HUD + clickable chat buttons.
- * Occupies ZERO dedicated keybindings so it never conflicts with other mods.
- * Players can either click the buttons directly in chat (press T) or click the buttons
- * on the right-side floating card while chat is open, or simply keep fishing to auto-fillet.
+ * Prominent top-center catch decision banner supporting both instant one-tap hotkey ({@code K}, rebindable)
+ * and clickable chat / HUD buttons (press {@code T} to click), or simply keep fishing to auto-fillet.
  */
 public final class CatchDecisionHud {
-    private static final int CARD_WIDTH = 204;
-    private static final int CARD_HEIGHT = 76;
+    private static final int CARD_WIDTH = 236;
+    private static final int CARD_HEIGHT = 78;
     private static final int BITE_HINT_DURATION_TICKS = 36;
 
     private static ActiveCard activeCard;
@@ -62,9 +60,7 @@ public final class CatchDecisionHud {
             this.data = data;
             this.totalTicks = Math.max(1, totalTicks);
             this.remainingTicks = this.totalTicks;
-            this.previewStack = BuiltInRegistries.ITEM.getOptional(data.sourceItem())
-                    .map(ItemStack::new)
-                    .orElse(ItemStack.EMPTY);
+            this.previewStack = FishSpecimenItem.createStack(data);
         }
     }
 
@@ -207,7 +203,26 @@ public final class CatchDecisionHud {
 
         if (activeCard == null) {
             buttonsVisible = false;
+            // Drain any stale key presses while no catch decision is active
+            while (ModKeyMappings.KEEP_SPECIMEN.consumeClick()) {
+                // no-op
+            }
+            while (ModKeyMappings.FILLET_FISH.consumeClick()) {
+                // no-op
+            }
             return;
+        }
+
+        // Instant one-tap hotkey handling when playing in-world (no blocking screen open)
+        if (mc.screen == null) {
+            if (ModKeyMappings.KEEP_SPECIMEN.consumeClick()) {
+                submitDecisionById(activeCard.catchId, CatchDecision.KEEP_SPECIMEN, false);
+                return;
+            }
+            if (ModKeyMappings.FILLET_FISH.consumeClick()) {
+                submitDecisionById(activeCard.catchId, CatchDecision.FILLET, false);
+                return;
+            }
         }
 
         activeCard.ageTicks++;
@@ -340,34 +355,40 @@ public final class CatchDecisionHud {
         int screenW = graphics.guiWidth();
         int screenH = graphics.guiHeight();
 
-        // Smooth 6-tick slide-in from the right edge
+        // Prominent Top-Center trophy banner sliding smoothly down into view
         float slideProgress = Mth.clamp((card.ageTicks + partialTick) / 6.0f, 0.0f, 1.0f);
         float easeOut = 1.0f - (1.0f - slideProgress) * (1.0f - slideProgress);
-        int slideOffset = (int) ((1.0f - easeOut) * (CARD_WIDTH + 16));
+        int targetY = Mth.clamp(screenH / 10, 22, 46);
+        int slideOffset = (int) ((1.0f - easeOut) * (CARD_HEIGHT + 24));
 
-        int x = screenW - CARD_WIDTH - 12 + slideOffset;
-        int y = screenH - CARD_HEIGHT - 44;
+        int x = (screenW - CARD_WIDTH) / 2;
+        int y = targetY - slideOffset;
 
         FishTier tier = card.data.tier();
         int accentRgb = card.data.variant().isFantasy() ? card.data.variant().colorRgb() : tier.colorRgb();
         int accentColor = 0xFF000000 | (accentRgb & 0xFFFFFF);
 
-        // Dark warm wood-plank card backdrop + accent border
-        graphics.fill(x, y, x + CARD_WIDTH, y + CARD_HEIGHT, 0xDF1B1511);
-        graphics.fill(x, y, x + 3, y + CARD_HEIGHT, accentColor);
-        graphics.renderOutline(x, y, CARD_WIDTH, CARD_HEIGHT, 0xCC5C4633);
+        // Eye-catching pulsing outer halo + rich dark wooden trophy banner backdrop
+        float pulse = 0.55f + 0.45f * Mth.sin((card.ageTicks + partialTick) * 0.25f);
+        int haloAlpha = (int) (Mth.clamp(pulse * 150.0f + (card.ageTicks < 20 ? 70.0f : 0.0f), 40.0f, 220.0f));
+        int haloColor = (haloAlpha << 24) | (accentRgb & 0xFFFFFF);
 
-        // Fish icon frame
-        int iconX = x + 9;
-        int iconY = y + 10;
-        graphics.fill(iconX - 2, iconY - 2, iconX + 18, iconY + 18, 0xAA2E231B);
+        graphics.fill(x - 2, y - 2, x + CARD_WIDTH + 2, y + CARD_HEIGHT + 2, haloColor);
+        graphics.fill(x, y, x + CARD_WIDTH, y + CARD_HEIGHT, 0xEE1A130E);
+        graphics.fill(x, y, x + CARD_WIDTH, y + 3, accentColor);
+        graphics.renderOutline(x, y, CARD_WIDTH, CARD_HEIGHT, accentColor);
+
+        // Fish specimen icon frame
+        int iconX = x + 10;
+        int iconY = y + 11;
+        graphics.fill(iconX - 2, iconY - 2, iconX + 18, iconY + 18, 0xCC2C2118);
         graphics.renderOutline(iconX - 2, iconY - 2, 20, 20, accentColor);
         if (!card.previewStack.isEmpty()) {
             graphics.renderItem(card.previewStack, iconX, iconY);
         }
 
         // Title line: [Tier] [Variant] Fish Name (+ record star)
-        int textX = x + 34;
+        int textX = x + 36;
         Component fishName = FishSpecimenItem.resolveFishDisplayName(card.data.sourceItem());
         MutableComponent title = Component.literal("[")
                 .append(tier.displayName())
@@ -377,13 +398,13 @@ public final class CatchDecisionHud {
                     .append(Component.literal(" "));
         }
         title.append(fishName.copy().withStyle(ChatFormatting.WHITE));
-        graphics.drawString(font, title, textX, y + 8, 0xFFFFFF, true);
+        graphics.drawString(font, title, textX, y + 9, 0xFFFFFF, true);
 
         if (card.data.isPersonalRecord()) {
             Component badge = Component.translatable("hud.forthefishking.new_record")
                     .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
             int badgeW = font.width(badge);
-            graphics.drawString(font, badge, x + CARD_WIDTH - badgeW - 6, y + 8, 0xFFAA00, true);
+            graphics.drawString(font, badge, x + CARD_WIDTH - badgeW - 8, y + 9, 0xFFAA00, true);
         }
 
         // Measurements line
@@ -392,13 +413,13 @@ public final class CatchDecisionHud {
                 card.data.formattedLength(),
                 card.data.formattedWeight()
         ).withStyle(ChatFormatting.GRAY);
-        graphics.drawString(font, stats, textX, y + 21, 0xCCCCCC, false);
+        graphics.drawString(font, stats, textX, y + 22, 0xDCDCDC, false);
 
-        // Clickable action pills (no hotkeys occupied!)
-        int btnY = y + 38;
-        int btnH = 16;
-        int halfW = (CARD_WIDTH - 18) / 2;
-        int keepX = x + 7;
+        // Action pills (both instant hotkey AND clickable in chat)
+        int btnY = y + 39;
+        int btnH = 17;
+        int halfW = (CARD_WIDTH - 20) / 2;
+        int keepX = x + 8;
         int filletX = keepX + halfW + 4;
 
         keepBtnX = keepX;
@@ -418,33 +439,43 @@ public final class CatchDecisionHud {
         boolean hoverKeep = chatOpen && isInside(guiMouseX, guiMouseY, keepX, btnY, halfW, btnH);
         boolean hoverFillet = chatOpen && isInside(guiMouseX, guiMouseY, filletX, btnY, halfW, btnH);
 
-        Component keepLabel = Component.translatable("hud.forthefishking.action.keep_btn");
+        String keepKeyName = ModKeyMappings.keepKeyDisplayName();
+        Component keepLabel = keepKeyName.isEmpty()
+                ? Component.translatable("hud.forthefishking.action.keep_btn")
+                : Component.translatable("hud.forthefishking.action.keep_btn_key", keepKeyName);
         Component filletLabel = Component.translatable("hud.forthefishking.action.fillet_btn");
 
-        graphics.fill(keepX, btnY, keepX + halfW, btnY + btnH, hoverKeep ? 0xEE387540 : 0xCC264A2B);
-        graphics.renderOutline(keepX, btnY, halfW, btnH, hoverKeep ? 0xFF88FF99 : 0xFF59B368);
-        graphics.drawCenteredString(font, keepLabel, keepX + halfW / 2, btnY + 4, 0xE8FFE8);
+        graphics.fill(keepX, btnY, keepX + halfW, btnY + btnH, hoverKeep ? 0xF03E8547 : 0xDD285930);
+        graphics.renderOutline(keepX, btnY, halfW, btnH, hoverKeep ? 0xFF9BFFAA : 0xFF69D47A);
+        graphics.drawCenteredString(font, keepLabel, keepX + halfW / 2, btnY + 4, 0xF0FFF0);
 
-        graphics.fill(filletX, btnY, filletX + halfW, btnY + btnH, hoverFillet ? 0xEE50505A : 0xCC333338);
-        graphics.renderOutline(filletX, btnY, halfW, btnH, hoverFillet ? 0xFFB8B8C8 : 0xFF7A7A85);
+        graphics.fill(filletX, btnY, filletX + halfW, btnY + btnH, hoverFillet ? 0xF054545E : 0xCC33333A);
+        graphics.renderOutline(filletX, btnY, halfW, btnH, hoverFillet ? 0xFFC0C0D0 : 0xFF7A7A88);
         graphics.drawCenteredString(font, filletLabel, filletX + halfW / 2, btnY + 4, 0xDCDCE4);
 
-        // Zero-hotkey guidance + countdown bar
+        // Hotkey guidance + countdown bar
         float fraction = Mth.clamp((card.remainingTicks - partialTick) / (float) card.totalTicks, 0.0f, 1.0f);
         int secondsLeft = Math.max(1, (int) Math.ceil(card.remainingTicks / 20.0));
-        Component timerText = Component.translatable(
-                chatOpen ? "hud.forthefishking.click_now_hint" : "hud.forthefishking.timeout_hint",
-                secondsLeft
-        ).withStyle(chatOpen ? ChatFormatting.YELLOW : ChatFormatting.DARK_GRAY);
-        graphics.drawString(font, timerText, x + 8, y + 58, 0xAAAAAA, false);
+        Component timerText;
+        if (chatOpen) {
+            timerText = Component.translatable("hud.forthefishking.click_now_hint", secondsLeft)
+                    .withStyle(ChatFormatting.YELLOW);
+        } else if (!keepKeyName.isEmpty()) {
+            timerText = Component.translatable("hud.forthefishking.hotkey_timeout_hint", keepKeyName, secondsLeft)
+                    .withStyle(ChatFormatting.GRAY);
+        } else {
+            timerText = Component.translatable("hud.forthefishking.timeout_hint", secondsLeft)
+                    .withStyle(ChatFormatting.GRAY);
+        }
+        graphics.drawCenteredString(font, timerText, x + CARD_WIDTH / 2, y + 60, 0xCCCCCC);
 
         int barX = x + 3;
         int barY = y + CARD_HEIGHT - 4;
         int barTotalW = CARD_WIDTH - 6;
         int barFillW = Math.max(0, Math.round(barTotalW * fraction));
-        int barColor = fraction < 0.25f ? 0xFFE05252 : (tier.isFishKing() ? 0xFFFFC83D : 0xFF59B368);
+        int barColor = fraction < 0.25f ? 0xFFE05252 : (tier.isFishKing() ? 0xFFFFC83D : 0xFF69D47A);
 
-        graphics.fill(barX, barY, barX + barTotalW, barY + 3, 0x88101010);
+        graphics.fill(barX, barY, barX + barTotalW, barY + 3, 0x99101010);
         if (barFillW > 0) {
             graphics.fill(barX, barY, barX + barFillW, barY + 3, barColor);
         }

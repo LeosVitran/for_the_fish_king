@@ -46,6 +46,7 @@ public class ForTheFishKingClient {
         FishingJournalItem.setClientOpenCallback(() -> Minecraft.getInstance().setScreen(new FishingJournalScreen()));
 
         modEventBus.addListener(SpecimenModelRegistry::onRegisterAdditionalModels);
+        modEventBus.addListener(ModKeyMappings::onRegisterKeyMappings);
         modEventBus.addListener(this::onRegisterGuiLayers);
         modEventBus.addListener(this::onRegisterRenderers);
         modEventBus.addListener(this::onRegisterClientExtensions);
