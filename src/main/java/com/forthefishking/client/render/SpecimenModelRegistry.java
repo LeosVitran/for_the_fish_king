@@ -17,6 +17,8 @@ import java.util.Map;
  */
 public final class SpecimenModelRegistry {
     public static final ResourceLocation OAK_MOUNT_MODEL = ForTheFishKing.id("specimen/oak_mount");
+    public static final ResourceLocation GILDED_KING_MOUNT_BASE_MODEL = ForTheFishKing.id("specimen/gilded_king_mount_base");
+    public static final ResourceLocation GILDED_KING_CROWN_MODEL = ForTheFishKing.id("specimen/gilded_king_crown");
 
     private static final List<ResourceLocation> BUILTIN_MODELS = List.of(
             OAK_MOUNT_MODEL,
@@ -27,6 +29,8 @@ public final class SpecimenModelRegistry {
             ForTheFishKing.id("specimen/blackstone_mount"),
             ForTheFishKing.id("specimen/oxidized_copper_mount"),
             ForTheFishKing.id("specimen/gilded_king_mount"),
+            GILDED_KING_MOUNT_BASE_MODEL,
+            GILDED_KING_CROWN_MODEL,
             ForTheFishKing.id("specimen/cod"),
             ForTheFishKing.id("specimen/salmon"),
             ForTheFishKing.id("specimen/pufferfish"),

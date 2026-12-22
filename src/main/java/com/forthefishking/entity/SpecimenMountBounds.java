@@ -15,8 +15,8 @@ public final class SpecimenMountBounds {
     public static final double PLAQUE_HEIGHT = 0.625;  // 10 px
     public static final double WALL_DEPTH = 0.20;      // constant thin profile (strictly in 0.15..0.25)
 
-    public static final double BASE_FISH_SPAN_BLOCKS = 0.90;
-    public static final double BASE_FISH_HEIGHT_BLOCKS = 0.46;
+    public static final double BASE_FISH_SPAN_BLOCKS = 1.00;
+    public static final double BASE_FISH_HEIGHT_BLOCKS = 0.50;
 
     public static final double MAX_WALL_WIDTH = 4.20;
     public static final double MAX_WALL_HEIGHT = 2.00;

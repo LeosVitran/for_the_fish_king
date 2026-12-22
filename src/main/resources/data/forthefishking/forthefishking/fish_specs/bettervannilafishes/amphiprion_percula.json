@@ -5,6 +5,5 @@
     "density_k":  0.0185,
     "base_model_length_cm":  20,
     "prefer_entity_render":  true,
-    "model":  "forthefishking:specimen/tropical_fish",
-    "render_scale_multiplier":  0.8
+    "model":  "forthefishking:specimen/tropical_fish"
 }

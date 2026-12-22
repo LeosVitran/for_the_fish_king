@@ -5,6 +5,5 @@
     "density_k":  0.019,
     "base_model_length_cm":  28,
     "prefer_entity_render":  true,
-    "model":  "forthefishking:specimen/template_deep_bodied",
-    "render_scale_multiplier":  0.9
+    "model":  "forthefishking:specimen/template_deep_bodied"
 }

@@ -65,14 +65,23 @@ class SpecimenAndResourcesTest {
             validateFishSpecAndModel(path);
         }
 
-        // 2. Validate ALL 8 mount plaque 3D models & textures + all 5 universal Blockbench fish templates
+        // 2. Validate ALL 8 mount plaque 3D models & textures + front-facing item displays + 5 universal templates
         for (MountMaterial mat : MountMaterial.values()) {
             verifySpecimenModelAndTexture(ResourceLocation.parse(mat.modelPath()));
-            assertNotNull(loadClasspathJson("assets/forthefishking/models/item/" + mat.itemId() + ".json"));
+            JsonObject itemModel = loadClasspathJson("assets/forthefishking/models/item/" + mat.itemId() + ".json")
+                    .getAsJsonObject();
+            assertEquals("front", itemModel.get("gui_light").getAsString(),
+                    "Mount item must be front-lit in GUI: " + mat.itemId());
+            float guiYaw = itemModel.getAsJsonObject("display")
+                    .getAsJsonObject("gui").getAsJsonArray("rotation").get(1).getAsFloat();
+            assertTrue(Math.abs(guiYaw) <= 45.0f,
+                    "Mount item GUI must face front (+Z), not back (180 deg): " + mat.itemId() + " yaw=" + guiYaw);
             assertNotNull(loadClasspathJson("data/forthefishking/recipe/" + mat.itemId() + ".json"));
         }
 
         List<ResourceLocation> core3dModels = List.of(
+                ResourceLocation.fromNamespaceAndPath("forthefishking", "specimen/gilded_king_mount_base"),
+                ResourceLocation.fromNamespaceAndPath("forthefishking", "specimen/gilded_king_crown"),
                 ResourceLocation.fromNamespaceAndPath("forthefishking", "specimen/template_streamlined"),
                 ResourceLocation.fromNamespaceAndPath("forthefishking", "specimen/template_slender"),
                 ResourceLocation.fromNamespaceAndPath("forthefishking", "specimen/template_deep_bodied"),

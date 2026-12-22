@@ -1,0 +1,81 @@
+{
+	"format_version": "26.3",
+	"credit": "Made with Blockbench",
+	"texture_size": [64, 64],
+	"textures": {
+		"0": "forthefishking:specimen/gilded_king_mount",
+		"particle": "forthefishking:specimen/gilded_king_mount"
+	},
+	"elements": [
+		{
+			"name": "crown_band",
+			"from": [5.5, 0, 6.95],
+			"to": [10.5, 1.8, 9.05],
+			"rotation": {"angle": 0, "axis": "y", "origin": [5.5, 0.5, 7.65]},
+			"faces": {
+				"north": {"uv": [0, 8.5, 1.25, 9], "texture": "#0"},
+				"east": {"uv": [2.5, 8.5, 3.25, 9], "texture": "#0"},
+				"south": {"uv": [1.25, 8.5, 2.5, 9], "texture": "#0"},
+				"west": {"uv": [3.25, 8.5, 4, 9], "texture": "#0"},
+				"up": {"uv": [4, 8.5, 5.25, 9.25], "texture": "#0"},
+				"down": {"uv": [5.25, 8.5, 6.5, 9.25], "texture": "#0"}
+			}
+		},
+		{
+			"name": "crown_prong_west",
+			"from": [5.45, 1.55, 7.7],
+			"to": [6.75, 3.15, 9],
+			"rotation": {"angle": 0, "axis": "y", "origin": [5.5, 1.6, 7.75]},
+			"faces": {
+				"north": {"uv": [6.75, 8.5, 7.25, 9], "texture": "#0"},
+				"east": {"uv": [7.75, 8.5, 8.25, 9], "texture": "#0"},
+				"south": {"uv": [7.25, 8.5, 7.75, 9], "texture": "#0"},
+				"west": {"uv": [8.25, 8.5, 8.75, 9], "texture": "#0"},
+				"up": {"uv": [8.75, 8.5, 9.25, 9], "texture": "#0"},
+				"down": {"uv": [9.25, 8.5, 9.75, 9], "texture": "#0"}
+			}
+		},
+		{
+			"name": "crown_prong_mid",
+			"from": [7.4, 1.6, 7.75],
+			"to": [8.6, 3.6, 8.95],
+			"rotation": {"angle": 0, "axis": "y", "origin": [7.4, 1.6, 7.75]},
+			"faces": {
+				"north": {"uv": [10, 8.5, 10.5, 9], "texture": "#0"},
+				"east": {"uv": [11, 8.5, 11.5, 9], "texture": "#0"},
+				"south": {"uv": [10.5, 8.5, 11, 9], "texture": "#0"},
+				"west": {"uv": [11.5, 8.5, 12, 9], "texture": "#0"},
+				"up": {"uv": [12, 8.5, 12.5, 9], "texture": "#0"},
+				"down": {"uv": [12.5, 8.5, 13, 9], "texture": "#0"}
+			}
+		},
+		{
+			"name": "crown_prong_east",
+			"from": [9.25, 1.55, 7.7],
+			"to": [10.55, 3.15, 9],
+			"rotation": {"angle": 0, "axis": "y", "origin": [9.3, 1.6, 7.75]},
+			"faces": {
+				"north": {"uv": [0, 9.5, 0.5, 10], "texture": "#0"},
+				"east": {"uv": [1, 9.5, 1.5, 10], "texture": "#0"},
+				"south": {"uv": [0.5, 9.5, 1, 10], "texture": "#0"},
+				"west": {"uv": [1.5, 9.5, 2, 10], "texture": "#0"},
+				"up": {"uv": [2, 9.5, 2.5, 10], "texture": "#0"},
+				"down": {"uv": [2.5, 9.5, 3, 10], "texture": "#0"}
+			}
+		},
+		{
+			"name": "crown_ruby",
+			"from": [7.6, 0.8, 8.65],
+			"to": [8.4, 1.6, 9.45],
+			"rotation": {"angle": 0, "axis": "y", "origin": [7.6, 0.8, 8.65]},
+			"faces": {
+				"north": {"uv": [0, 10.25, 0.25, 10.5], "texture": "#0"},
+				"east": {"uv": [0.5, 10.25, 0.75, 10.5], "texture": "#0"},
+				"south": {"uv": [0.25, 10.25, 0.5, 10.5], "texture": "#0"},
+				"west": {"uv": [0.75, 10.25, 1, 10.5], "texture": "#0"},
+				"up": {"uv": [1, 10.25, 1.25, 10.5], "texture": "#0"},
+				"down": {"uv": [1.25, 10.25, 1.5, 10.5], "texture": "#0"}
+			}
+		}
+	]
+}

@@ -125,9 +125,26 @@ public record FishSpec(
         }
     }
 
+    /**
+     * True 1:1 Minecraft metric scale: 100 cm = 1.0 block nose-to-tail across all vanilla and modded species.
+     */
+    public static final float CM_PER_BLOCK = 100.0f;
+    public static final float MIN_METRIC_BLOCKS = 0.22f;
+    public static final float MAX_METRIC_BLOCKS = 4.50f;
+
+    /**
+     * Converts a caught fish's physical length in centimeters into its unified world-space target length
+     * in blocks ({@code 100 cm = 1.0 block}), completely independent of species or model origin.
+     */
+    public static float computeMetricLengthBlocks(float actualLengthCm) {
+        if (Float.isNaN(actualLengthCm) || actualLengthCm <= 0.0f) {
+            return MIN_METRIC_BLOCKS;
+        }
+        return Math.max(MIN_METRIC_BLOCKS, Math.min(MAX_METRIC_BLOCKS, actualLengthCm / CM_PER_BLOCK));
+    }
+
     public float computeWallScale(float actualLengthCm) {
-        float raw = actualLengthCm / baseModelLengthCm;
-        return Math.max(0.25f, Math.min(4.5f, raw));
+        return computeMetricLengthBlocks(actualLengthCm);
     }
 
     public static FishSpec fallbackForRarity(Rarity rarity) {
