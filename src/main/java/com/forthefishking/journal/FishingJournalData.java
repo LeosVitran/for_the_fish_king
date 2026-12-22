@@ -1,6 +1,7 @@
 package com.forthefishking.journal;
 
 import com.forthefishking.core.FishTier;
+import com.forthefishking.core.FishVariant;
 import com.forthefishking.core.SpecimenData;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -8,15 +9,19 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Persistent per-player Fishing Journal recording discovered species, total catches,
- * Fish King counts, and separate personal Longest (cm) & Heaviest (g) records.
+ * Fish King counts, discovered realistic/fantasy morph variants, and separate personal Longest & Heaviest records.
  */
 public record FishingJournalData(Map<ResourceLocation, SpeciesRecord> entries) {
 
@@ -26,15 +31,42 @@ public record FishingJournalData(Map<ResourceLocation, SpeciesRecord> entries) {
             float bestWeightGrams,
             FishTier bestTier,
             int fishKingCount,
-            long firstCaughtDay
+            long firstCaughtDay,
+            List<FishVariant> discoveredVariants
     ) {
+        public SpeciesRecord(
+                int catchCount,
+                float bestLengthCm,
+                float bestWeightGrams,
+                FishTier bestTier,
+                int fishKingCount,
+                long firstCaughtDay
+        ) {
+            this(catchCount, bestLengthCm, bestWeightGrams, bestTier, fishKingCount, firstCaughtDay, List.of());
+        }
+
+        public SpeciesRecord {
+            if (discoveredVariants == null || discoveredVariants.isEmpty()) {
+                discoveredVariants = List.of();
+            } else {
+                Set<FishVariant> unique = new LinkedHashSet<>();
+                for (FishVariant v : discoveredVariants) {
+                    if (v != null && v.isVariant()) {
+                        unique.add(v);
+                    }
+                }
+                discoveredVariants = List.copyOf(unique);
+            }
+        }
+
         public static final Codec<SpeciesRecord> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.INT.fieldOf("catch_count").forGetter(SpeciesRecord::catchCount),
                 Codec.FLOAT.fieldOf("best_length_cm").forGetter(SpeciesRecord::bestLengthCm),
                 Codec.FLOAT.fieldOf("best_weight_grams").forGetter(SpeciesRecord::bestWeightGrams),
                 FishTier.CODEC.fieldOf("best_tier").forGetter(SpeciesRecord::bestTier),
                 Codec.INT.optionalFieldOf("fish_king_count", 0).forGetter(SpeciesRecord::fishKingCount),
-                Codec.LONG.optionalFieldOf("first_caught_day", 1L).forGetter(SpeciesRecord::firstCaughtDay)
+                Codec.LONG.optionalFieldOf("first_caught_day", 1L).forGetter(SpeciesRecord::firstCaughtDay),
+                FishVariant.CODEC.listOf().optionalFieldOf("discovered_variants", List.of()).forGetter(SpeciesRecord::discoveredVariants)
         ).apply(instance, SpeciesRecord::new));
 
         public static final StreamCodec<RegistryFriendlyByteBuf, SpeciesRecord> STREAM_CODEC = StreamCodec.of(
@@ -45,15 +77,25 @@ public record FishingJournalData(Map<ResourceLocation, SpeciesRecord> entries) {
                     FishTier.STREAM_CODEC.encode(buf, r.bestTier);
                     buf.writeVarInt(r.fishKingCount);
                     buf.writeVarLong(r.firstCaughtDay);
+                    buf.writeVarInt(r.discoveredVariants.size());
+                    for (FishVariant v : r.discoveredVariants) {
+                        FishVariant.STREAM_CODEC.encode(buf, v);
+                    }
                 },
-                buf -> new SpeciesRecord(
-                        buf.readVarInt(),
-                        buf.readFloat(),
-                        buf.readFloat(),
-                        FishTier.STREAM_CODEC.decode(buf),
-                        buf.readVarInt(),
-                        buf.readVarLong()
-                )
+                buf -> {
+                    int count = buf.readVarInt();
+                    float len = buf.readFloat();
+                    float weight = buf.readFloat();
+                    FishTier tier = FishTier.STREAM_CODEC.decode(buf);
+                    int kings = buf.readVarInt();
+                    long firstDay = buf.readVarLong();
+                    int varCount = buf.readVarInt();
+                    List<FishVariant> variants = new ArrayList<>(Math.max(0, varCount));
+                    for (int i = 0; i < varCount; i++) {
+                        variants.add(FishVariant.STREAM_CODEC.decode(buf));
+                    }
+                    return new SpeciesRecord(count, len, weight, tier, kings, firstDay, variants);
+                }
         );
 
         public String formattedBestLength() {
@@ -142,6 +184,14 @@ public record FishingJournalData(Map<ResourceLocation, SpeciesRecord> entries) {
         return sum;
     }
 
+    public int totalVariantDiscoveries() {
+        int sum = 0;
+        for (SpeciesRecord r : entries.values()) {
+            sum += r.discoveredVariants().size();
+        }
+        return sum;
+    }
+
     public Optional<Map.Entry<ResourceLocation, SpeciesRecord>> longestOverall() {
         return entries.entrySet().stream()
                 .max((a, b) -> Float.compare(a.getValue().bestLengthCm(), b.getValue().bestLengthCm()));
@@ -161,6 +211,7 @@ public record FishingJournalData(Map<ResourceLocation, SpeciesRecord> entries) {
         SpeciesRecord prev = entries.get(speciesId);
         Map<ResourceLocation, SpeciesRecord> nextMap = new HashMap<>(entries);
 
+        List<FishVariant> initialVariants = data.variant().isVariant() ? List.of(data.variant()) : List.of();
         if (prev == null) {
             SpeciesRecord created = new SpeciesRecord(
                     1,
@@ -168,7 +219,8 @@ public record FishingJournalData(Map<ResourceLocation, SpeciesRecord> entries) {
                     data.weightGrams(),
                     data.tier(),
                     data.tier().isFishKing() ? 1 : 0,
-                    data.caughtGameDay()
+                    data.caughtGameDay(),
+                    initialVariants
             );
             nextMap.put(speciesId, created);
             return new RecordOutcome(new FishingJournalData(nextMap), true, false, false);
@@ -178,13 +230,21 @@ public record FishingJournalData(Map<ResourceLocation, SpeciesRecord> entries) {
         boolean brokeWeight = data.weightGrams() > prev.bestWeightGrams();
         FishTier highestTier = data.tier().ordinal() > prev.bestTier().ordinal() ? data.tier() : prev.bestTier();
 
+        List<FishVariant> mergedVariants = prev.discoveredVariants();
+        if (data.variant().isVariant() && !mergedVariants.contains(data.variant())) {
+            List<FishVariant> nextVars = new ArrayList<>(mergedVariants);
+            nextVars.add(data.variant());
+            mergedVariants = List.copyOf(nextVars);
+        }
+
         SpeciesRecord updatedRecord = new SpeciesRecord(
                 prev.catchCount() + 1,
                 Math.max(prev.bestLengthCm(), data.lengthCm()),
                 Math.max(prev.bestWeightGrams(), data.weightGrams()),
                 highestTier,
                 prev.fishKingCount() + (data.tier().isFishKing() ? 1 : 0),
-                prev.firstCaughtDay()
+                prev.firstCaughtDay(),
+                mergedVariants
         );
         nextMap.put(speciesId, updatedRecord);
         return new RecordOutcome(new FishingJournalData(nextMap), false, brokeLength, brokeWeight);

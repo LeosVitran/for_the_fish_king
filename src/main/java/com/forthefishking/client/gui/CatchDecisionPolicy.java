@@ -21,13 +21,13 @@ public final class CatchDecisionPolicy {
         return switch (mode) {
             case ALWAYS_PROMPT -> Action.PROMPT;
             case SMART_PROMPT -> {
-                if (data.tier().isLargeOrAbove() || data.isPersonalRecord()) {
+                if (data.tier().isLargeOrAbove() || data.isPersonalRecord() || data.variant().isVariant()) {
                     yield Action.PROMPT;
                 }
                 yield Action.AUTO_FILLET;
             }
             case AUTO_TROPHY_ONLY -> {
-                if (data.tier().isFishKing() || data.isPersonalRecord()) {
+                if (data.tier().isFishKing() || data.isPersonalRecord() || data.variant().isFantasy()) {
                     yield Action.AUTO_KEEP_SPECIMEN;
                 }
                 yield Action.AUTO_FILLET;

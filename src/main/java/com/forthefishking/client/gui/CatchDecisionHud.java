@@ -159,10 +159,17 @@ public final class CatchDecisionHud {
                         .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
                                 Component.translatable("chat.forthefishking.btn.fillet.hover").withStyle(ChatFormatting.GRAY))));
 
+        MutableComponent displayFish = fishName.copy().withStyle(data.tier().chatFormatting());
+        if (data.variant().isVariant()) {
+            displayFish = data.variant().displayName()
+                    .append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
+                    .append(displayFish);
+        }
+
         MutableComponent line = Component.translatable(
                         "chat.forthefishking.prompt_prefix",
                         data.tier().displayName(),
-                        fishName.copy().withStyle(data.tier().chatFormatting()),
+                        displayFish,
                         data.formattedLength(),
                         data.formattedWeight()
                 )
@@ -342,7 +349,8 @@ public final class CatchDecisionHud {
         int y = screenH - CARD_HEIGHT - 44;
 
         FishTier tier = card.data.tier();
-        int accentColor = 0xFF000000 | (tier.colorRgb() & 0xFFFFFF);
+        int accentRgb = card.data.variant().isFantasy() ? card.data.variant().colorRgb() : tier.colorRgb();
+        int accentColor = 0xFF000000 | (accentRgb & 0xFFFFFF);
 
         // Dark warm wood-plank card backdrop + accent border
         graphics.fill(x, y, x + CARD_WIDTH, y + CARD_HEIGHT, 0xDF1B1511);
@@ -358,13 +366,17 @@ public final class CatchDecisionHud {
             graphics.renderItem(card.previewStack, iconX, iconY);
         }
 
-        // Title line: [Tier] Fish Name (+ record star)
+        // Title line: [Tier] [Variant] Fish Name (+ record star)
         int textX = x + 34;
         Component fishName = FishSpecimenItem.resolveFishDisplayName(card.data.sourceItem());
-        Component title = Component.literal("[")
+        MutableComponent title = Component.literal("[")
                 .append(tier.displayName())
-                .append("] ")
-                .append(fishName.copy().withStyle(ChatFormatting.WHITE));
+                .append("] ");
+        if (card.data.variant().isVariant()) {
+            title.append(card.data.variant().displayName())
+                    .append(Component.literal(" "));
+        }
+        title.append(fishName.copy().withStyle(ChatFormatting.WHITE));
         graphics.drawString(font, title, textX, y + 8, 0xFFFFFF, true);
 
         if (card.data.isPersonalRecord()) {

@@ -4,6 +4,7 @@ import com.forthefishking.compat.CompatHooks;
 import com.forthefishking.config.ModServerConfig;
 import com.forthefishking.core.FishMeasurementMath;
 import com.forthefishking.core.FishTier;
+import com.forthefishking.core.FishVariant;
 import com.forthefishking.core.SpecimenData;
 import com.forthefishking.data.FishSpec;
 import com.forthefishking.data.FishSpecManager;
@@ -198,6 +199,7 @@ public final class FishingInterceptHandler {
         ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(rawFish.getItem());
         FishSpec spec = FishSpecManager.INSTANCE.resolve(rawFish);
 
+        double totalLuck = Math.max(0.0, player.getLuck() + baitLuckBonus);
         FishMeasurementMath.Measurement measurement;
         Optional<Float> thirdPartyLen = CompatHooks.detectThirdPartyLengthCm(rawFish);
         if (thirdPartyLen.isPresent()
@@ -210,8 +212,11 @@ public final class FishingInterceptHandler {
         } else if (preRolledPercentile.isPresent()) {
             measurement = FishMeasurementMath.fromPercentile(spec, preRolledPercentile.getAsDouble(), RANDOM);
         } else {
-            measurement = FishMeasurementMath.roll(spec, RANDOM, Math.max(0.0, player.getLuck() + baitLuckBonus));
+            measurement = FishMeasurementMath.roll(spec, RANDOM, totalLuck);
         }
+
+        FishVariant variant = FishVariant.roll(RANDOM, totalLuck);
+        float adjustedWeight = Math.max(0.1f, Math.round(measurement.weightGrams() * variant.weightMultiplier() * 10.0f) / 10.0f);
 
         long gameDay = Math.max(1L, (level.getDayTime() / 24000L) + 1L);
         ResourceLocation biomeId = resolveBiomeId(level, player);
@@ -219,12 +224,13 @@ public final class FishingInterceptHandler {
         return new SpecimenData(
                 itemId,
                 measurement.lengthCm(),
-                measurement.weightGrams(),
+                adjustedWeight,
                 measurement.tier(),
                 player.getScoreboardName(),
                 gameDay,
                 biomeId,
-                false
+                false,
+                variant
         );
     }
 
@@ -275,6 +281,36 @@ public final class FishingInterceptHandler {
                     ModSounds.RECORD_BREAK.get(), SoundSource.PLAYERS, 0.7f, 1.3f);
             player.sendSystemMessage(Component.translatable("chat.forthefishking.new_species_unlocked", fishName)
                     .withStyle(ChatFormatting.AQUA));
+        }
+
+        // Dedicated celebration for ultra-rare fantasy morphs & realistic morph discoveries
+        FishVariant variant = data.variant();
+        if (variant.isFantasy()) {
+            if (!data.tier().isFishKing()) {
+                level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                        ModSounds.FISH_KING_FANFARE.get(), SoundSource.PLAYERS, 1.0f, 1.18f);
+            }
+            level.sendParticles(ParticleTypes.END_ROD,
+                    player.getX(), player.getY() + 1.25, player.getZ(),
+                    28, 0.55, 0.45, 0.55, 0.12);
+            if (ModServerConfig.BROADCAST_FISH_KING.get()) {
+                Component fantasyBroadcast = Component.translatable(
+                        "chat.forthefishking.fantasy_variant_broadcast",
+                        Component.literal(data.catcherName()).withStyle(ChatFormatting.YELLOW),
+                        variant.displayName(),
+                        fishName.copy().withStyle(variant.chatFormatting(), ChatFormatting.BOLD),
+                        Component.literal(data.formattedLength()).withStyle(ChatFormatting.WHITE)
+                ).withStyle(ChatFormatting.LIGHT_PURPLE);
+                level.getServer().getPlayerList().broadcastSystemMessage(fantasyBroadcast, false);
+            }
+        } else if (variant.isRealistic()) {
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    ModSounds.RECORD_BREAK.get(), SoundSource.PLAYERS, 0.75f, 1.28f);
+            player.sendSystemMessage(Component.translatable(
+                    "chat.forthefishking.realistic_variant_caught",
+                    variant.displayName(),
+                    fishName.copy().withStyle(ChatFormatting.WHITE)
+            ).withStyle(ChatFormatting.GRAY));
         }
     }
 

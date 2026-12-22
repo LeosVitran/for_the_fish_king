@@ -1,5 +1,6 @@
 package com.forthefishking.client.render;
 
+import com.forthefishking.core.FishVariant;
 import com.forthefishking.core.MountMaterial;
 import com.forthefishking.core.SpecimenData;
 import com.forthefishking.data.FishSpec;
@@ -126,18 +127,20 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
             poseStack.popPose();
         }
 
-        // 2. Render mounted fish via the 4-level universal pipeline (unified 100cm = 1.0 block metric ruler)
+        // 2. Render mounted fish via the 4-level universal pipeline (unified 100cm = 1.0 block metric ruler + variant morphs)
         TrophyEntityRenderer.RenderedFishExtent fishExtent = null;
         FishSpec resolvedSpec = null;
+        float animTime = entity.tickCount + partialTick;
         if (dataOpt.isPresent()) {
             SpecimenData data = dataOpt.get();
+            FishVariant variant = data.variant();
             FishSpec spec = FishSpecManager.INSTANCE.resolve(data.sourceItem());
             resolvedSpec = spec;
             float targetBlocks = FishSpec.computeMetricLengthBlocks(data.lengthCm()) * spec.renderScaleMultiplier();
 
             // Level 1: Universal 3D Living Entity rendering (GeckoLib + Vanilla + Modded entities)
             fishExtent = TrophyEntityRenderer.tryRender(
-                    entity.level(), data, spec, entity.isFlipped(), poseStack, bufferSource, packedLight
+                    entity.level(), data, spec, entity.isFlipped(), animTime, poseStack, bufferSource, packedLight
             );
 
             // Level 2: Dedicated or template Blockbench 3D JSON model
@@ -145,9 +148,11 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
                 ResourceLocation fishModelId = spec.model().get();
                 BakedModel fish3dModel = SpecimenModelRegistry.getBakedModel(fishModelId);
                 if (fish3dModel != null) {
+                    MultiBufferSource variantBuffer = TintedMultiBufferSource.wrapIfNeeded(bufferSource, variant, animTime);
+                    int fishLight = TintedMultiBufferSource.adjustPackedLight(packedLight, variant);
                     fishExtent = render3dFishModel(
-                            poseStack, blockRenderer, consumer, renderType,
-                            fishModelId, fish3dModel, spec, targetBlocks, entity.isFlipped(), packedLight
+                            poseStack, blockRenderer, variantBuffer.getBuffer(renderType), renderType,
+                            fishModelId, fish3dModel, spec, variant, targetBlocks, entity.isFlipped(), fishLight
                     );
                 }
             }
@@ -157,7 +162,9 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
                 Optional<ItemStack> displayStackOpt = BuiltInRegistries.ITEM.getOptional(spec.displayItem().get())
                         .map(ItemStack::new);
                 if (displayStackOpt.isPresent() && !displayStackOpt.get().isEmpty()) {
-                    fishExtent = renderDisplayItem(entity, displayStackOpt.get(), poseStack, bufferSource, spec, targetBlocks, packedLight, false);
+                    MultiBufferSource variantBuffer = TintedMultiBufferSource.wrapIfNeeded(bufferSource, variant, animTime);
+                    int fishLight = TintedMultiBufferSource.adjustPackedLight(packedLight, variant);
+                    fishExtent = renderDisplayItem(entity, displayStackOpt.get(), poseStack, variantBuffer, spec, variant, targetBlocks, fishLight, false);
                 }
             }
 
@@ -165,7 +172,9 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
             if (fishExtent == null) {
                 ItemStack sourceFish = FishSpecimenItem.getSourceItemStack(entity.getSpecimenStack());
                 if (!sourceFish.isEmpty()) {
-                    fishExtent = renderDisplayItem(entity, sourceFish, poseStack, bufferSource, spec, targetBlocks, packedLight, true);
+                    MultiBufferSource variantBuffer = TintedMultiBufferSource.wrapIfNeeded(bufferSource, variant, animTime);
+                    int fishLight = TintedMultiBufferSource.adjustPackedLight(packedLight, variant);
+                    fishExtent = renderDisplayItem(entity, sourceFish, poseStack, variantBuffer, spec, variant, targetBlocks, fishLight, true);
                 }
             }
         }
@@ -217,6 +226,7 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
             ResourceLocation modelId,
             BakedModel fishModel,
             FishSpec spec,
+            FishVariant variant,
             float targetBlocks,
             boolean flipped,
             int packedLight
@@ -226,7 +236,8 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
         );
         float modelSpanX = Math.max(0.20f, bounds.spanX());
         float finalScale = Mth.clamp(targetBlocks / modelSpanX, 0.15f, 5.5f);
-        float depthScale = Math.min(finalScale, 2.2f);
+        float scaleY = finalScale * variant.heightScale();
+        float depthScale = Math.min(finalScale * variant.thicknessScale(), 2.35f);
         float halfThickness = Math.max(0.04f, bounds.spanZ() * 0.5f * depthScale);
         float fishCenterZ = 0.160f + halfThickness + spec.zOffset();
 
@@ -241,7 +252,7 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
         if (spec.pitchOffset() != 0.0f) {
             poseStack.mulPose(Axis.XP.rotationDegrees(spec.pitchOffset()));
         }
-        poseStack.scale(finalScale, finalScale, depthScale);
+        poseStack.scale(finalScale, scaleY, depthScale);
         poseStack.translate(-bounds.centerX(), -bounds.centerY(), -bounds.centerZ());
 
         blockRenderer.renderModel(
@@ -257,7 +268,7 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
         );
         poseStack.popPose();
 
-        float halfHeight = Math.max(0.12f, bounds.spanY() * 0.5f * finalScale);
+        float halfHeight = Math.max(0.12f, bounds.spanY() * 0.5f * scaleY);
         return new TrophyEntityRenderer.RenderedFishExtent(halfHeight, fishCenterZ + halfThickness, modelSpanX * finalScale);
     }
 
@@ -267,11 +278,13 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
             PoseStack poseStack,
             MultiBufferSource bufferSource,
             FishSpec spec,
+            FishVariant variant,
             float targetBlocks,
             int packedLight,
             boolean rotateDiagonalSprite
     ) {
         float scale = Mth.clamp(targetBlocks, 0.22f, 4.50f);
+        float scaleY = scale * variant.heightScale();
         float fishZ = 0.175f + spec.zOffset();
         poseStack.pushPose();
         poseStack.translate(0.0, spec.yOffset(), fishZ);
@@ -284,7 +297,7 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
         if (rotateDiagonalSprite) {
             poseStack.mulPose(Axis.ZP.rotationDegrees(-45.0f));
         }
-        poseStack.scale(scale, scale, Mth.clamp(0.6f + scale * 0.25f, 0.6f, 1.5f));
+        poseStack.scale(scale, scaleY, Mth.clamp(0.6f + scale * 0.25f, 0.6f, 1.5f));
         itemRenderer.renderStatic(
                 itemStack,
                 ItemDisplayContext.FIXED,
@@ -296,7 +309,7 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
                 entity.getId()
         );
         poseStack.popPose();
-        return new TrophyEntityRenderer.RenderedFishExtent(scale * 0.34f, fishZ + 0.05f, scale);
+        return new TrophyEntityRenderer.RenderedFishExtent(scaleY * 0.34f, fishZ + 0.05f, scale);
     }
 
     /**

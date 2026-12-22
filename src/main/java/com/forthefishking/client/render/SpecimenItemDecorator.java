@@ -1,6 +1,7 @@
 package com.forthefishking.client.render;
 
 import com.forthefishking.core.FishTier;
+import com.forthefishking.core.FishVariant;
 import com.forthefishking.core.SpecimenData;
 import com.forthefishking.item.FishSpecimenItem;
 import net.minecraft.client.gui.Font;
@@ -53,6 +54,26 @@ public final class SpecimenItemDecorator implements IItemDecorator {
             // Small gold personal-record pip in the top-right corner
             guiGraphics.fill(xOffset + 12, yOffset + 1, xOffset + 15, yOffset + 4, 0xFFFFD23F);
             guiGraphics.fill(xOffset + 13, yOffset + 2, xOffset + 14, yOffset + 3, 0xFFFFFFFF);
+        }
+
+        // Bottom-left variant gem marker (distinct diamond for ultra-rare fantasy, crisp pip for realistic morphs)
+        FishVariant variant = data.variant();
+        if (variant.isVariant()) {
+            int varColor = 0xFF000000 | (variant.colorRgb() & 0xFFFFFF);
+            if (variant.isFantasy()) {
+                int gx = xOffset + 1;
+                int gy = yOffset + 10;
+                guiGraphics.fill(gx + 1, gy, gx + 4, gy + 5, 0xCC181020);
+                guiGraphics.fill(gx, gy + 1, gx + 5, gy + 4, 0xCC181020);
+                guiGraphics.fill(gx + 2, gy, gx + 3, gy + 5, varColor);
+                guiGraphics.fill(gx, gy + 2, gx + 5, gy + 3, varColor);
+                guiGraphics.fill(gx + 1, gy + 1, gx + 4, gy + 4, varColor);
+                guiGraphics.fill(gx + 2, gy + 2, gx + 3, gy + 3, 0xFFFFFFFF);
+            } else {
+                guiGraphics.fill(xOffset + 1, yOffset + 12, xOffset + 4, yOffset + 15, 0xCC18120D);
+                guiGraphics.fill(xOffset + 1, yOffset + 12, xOffset + 4, yOffset + 15, varColor);
+                guiGraphics.fill(xOffset + 2, yOffset + 13, xOffset + 3, yOffset + 14, 0xFFFFFFFF);
+            }
         }
 
         guiGraphics.pose().popPose();

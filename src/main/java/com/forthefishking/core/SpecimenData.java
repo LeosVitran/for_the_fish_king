@@ -16,9 +16,26 @@ public record SpecimenData(
         String catcherName,
         long caughtGameDay,
         ResourceLocation biomeId,
-        boolean isPersonalRecord
+        boolean isPersonalRecord,
+        FishVariant variant
 ) {
     private static final ResourceLocation DEFAULT_BIOME = ResourceLocation.withDefaultNamespace("plains");
+
+    /**
+     * Backwards-compatible constructor defaulting {@link #variant} to {@link FishVariant#NORMAL}.
+     */
+    public SpecimenData(
+            ResourceLocation sourceItem,
+            float lengthCm,
+            float weightGrams,
+            FishTier tier,
+            String catcherName,
+            long caughtGameDay,
+            ResourceLocation biomeId,
+            boolean isPersonalRecord
+    ) {
+        this(sourceItem, lengthCm, weightGrams, tier, catcherName, caughtGameDay, biomeId, isPersonalRecord, FishVariant.NORMAL);
+    }
 
     public static final Codec<SpecimenData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             ResourceLocation.CODEC.fieldOf("source_item").forGetter(SpecimenData::sourceItem),
@@ -28,7 +45,8 @@ public record SpecimenData(
             Codec.STRING.optionalFieldOf("catcher_name", "").forGetter(SpecimenData::catcherName),
             Codec.LONG.optionalFieldOf("caught_game_day", 0L).forGetter(SpecimenData::caughtGameDay),
             ResourceLocation.CODEC.optionalFieldOf("biome_id", DEFAULT_BIOME).forGetter(SpecimenData::biomeId),
-            Codec.BOOL.optionalFieldOf("is_personal_record", false).forGetter(SpecimenData::isPersonalRecord)
+            Codec.BOOL.optionalFieldOf("is_personal_record", false).forGetter(SpecimenData::isPersonalRecord),
+            FishVariant.CODEC.optionalFieldOf("variant", FishVariant.NORMAL).forGetter(SpecimenData::variant)
     ).apply(instance, SpecimenData::new));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, SpecimenData> STREAM_CODEC = StreamCodec.of(
@@ -41,6 +59,7 @@ public record SpecimenData(
                 buf.writeVarLong(data.caughtGameDay);
                 buf.writeResourceLocation(data.biomeId);
                 buf.writeBoolean(data.isPersonalRecord);
+                FishVariant.STREAM_CODEC.encode(buf, data.variant);
             },
             buf -> new SpecimenData(
                     buf.readResourceLocation(),
@@ -50,7 +69,8 @@ public record SpecimenData(
                     buf.readUtf(64),
                     buf.readVarLong(),
                     buf.readResourceLocation(),
-                    buf.readBoolean()
+                    buf.readBoolean(),
+                    FishVariant.STREAM_CODEC.decode(buf)
             )
     );
 
@@ -70,10 +90,17 @@ public record SpecimenData(
         if (tier == null) {
             tier = FishTier.COMMON;
         }
+        if (variant == null) {
+            variant = FishVariant.NORMAL;
+        }
     }
 
     public SpecimenData withPersonalRecord(boolean personalRecord) {
-        return new SpecimenData(sourceItem, lengthCm, weightGrams, tier, catcherName, caughtGameDay, biomeId, personalRecord);
+        return new SpecimenData(sourceItem, lengthCm, weightGrams, tier, catcherName, caughtGameDay, biomeId, personalRecord, variant);
+    }
+
+    public SpecimenData withVariant(FishVariant newVariant) {
+        return new SpecimenData(sourceItem, lengthCm, weightGrams, tier, catcherName, caughtGameDay, biomeId, isPersonalRecord, newVariant);
     }
 
     public String formattedLength() {

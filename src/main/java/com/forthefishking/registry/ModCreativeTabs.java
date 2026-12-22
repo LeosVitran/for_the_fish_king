@@ -2,6 +2,7 @@ package com.forthefishking.registry;
 
 import com.forthefishking.ForTheFishKing;
 import com.forthefishking.core.FishTier;
+import com.forthefishking.core.FishVariant;
 import com.forthefishking.core.MountMaterial;
 import com.forthefishking.core.SpecimenData;
 import com.forthefishking.item.FishSpecimenItem;
@@ -34,26 +35,46 @@ public final class ModCreativeTabs {
                             output.accept(ModItems.mountItem(mat).get());
                         }
 
-                        // Sample vanilla trophy specimens across tiers
+                        // Sample vanilla trophy specimens across tiers & realistic/fantasy morph variants
                         output.accept(FishSpecimenItem.createStack(new SpecimenData(
                                 ResourceLocation.withDefaultNamespace("cod"),
                                 136.5f, 26700.0f, FishTier.FISH_KING, "Fish King", 1L,
-                                ResourceLocation.withDefaultNamespace("ocean"), true
+                                ResourceLocation.withDefaultNamespace("ocean"), true, FishVariant.NORMAL
                         )));
                         output.accept(FishSpecimenItem.createStack(new SpecimenData(
                                 ResourceLocation.withDefaultNamespace("salmon"),
-                                98.2f, 10890.0f, FishTier.GIANT, "Fish King", 1L,
-                                ResourceLocation.withDefaultNamespace("river"), false
+                                100.0f, 11800.0f, FishTier.GIANT, "Fish King", 1L,
+                                ResourceLocation.withDefaultNamespace("river"), false, FishVariant.GOLDEN
+                        )));
+                        output.accept(FishSpecimenItem.createStack(new SpecimenData(
+                                ResourceLocation.withDefaultNamespace("cod"),
+                                100.0f, 12800.0f, FishTier.LARGE, "Fish King", 1L,
+                                ResourceLocation.withDefaultNamespace("ocean"), false, FishVariant.PLUMP
+                        )));
+                        output.accept(FishSpecimenItem.createStack(new SpecimenData(
+                                ResourceLocation.withDefaultNamespace("salmon"),
+                                88.0f, 7600.0f, FishTier.LARGE, "Fish King", 1L,
+                                ResourceLocation.withDefaultNamespace("river"), false, FishVariant.ALBINO
                         )));
                         output.accept(FishSpecimenItem.createStack(new SpecimenData(
                                 ResourceLocation.withDefaultNamespace("pufferfish"),
                                 36.4f, 1540.0f, FishTier.LARGE, "Fish King", 1L,
-                                ResourceLocation.withDefaultNamespace("warm_ocean"), false
+                                ResourceLocation.withDefaultNamespace("warm_ocean"), false, FishVariant.MELANISTIC
+                        )));
+                        output.accept(FishSpecimenItem.createStack(new SpecimenData(
+                                ResourceLocation.withDefaultNamespace("cod"),
+                                142.0f, 32500.0f, FishTier.FISH_KING, "Fish King", 1L,
+                                ResourceLocation.withDefaultNamespace("deep_ocean"), true, FishVariant.STARLIGHT
+                        )));
+                        output.accept(FishSpecimenItem.createStack(new SpecimenData(
+                                ResourceLocation.withDefaultNamespace("salmon"),
+                                128.0f, 26400.0f, FishTier.FISH_KING, "Fish King", 1L,
+                                ResourceLocation.withDefaultNamespace("deep_ocean"), false, FishVariant.ABYSSAL
                         )));
                         output.accept(FishSpecimenItem.createStack(new SpecimenData(
                                 ResourceLocation.withDefaultNamespace("tropical_fish"),
-                                8.6f, 11.4f, FishTier.TINY, "Fish King", 1L,
-                                ResourceLocation.withDefaultNamespace("warm_ocean"), false
+                                28.5f, 480.0f, FishTier.FISH_KING, "Fish King", 1L,
+                                ResourceLocation.withDefaultNamespace("warm_ocean"), true, FishVariant.CELESTIAL
                         )));
                     })
                     .build());

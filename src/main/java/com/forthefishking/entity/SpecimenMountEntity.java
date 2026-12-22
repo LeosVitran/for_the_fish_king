@@ -1,5 +1,6 @@
 package com.forthefishking.entity;
 
+import com.forthefishking.core.FishVariant;
 import com.forthefishking.core.MountMaterial;
 import com.forthefishking.core.SpecimenData;
 import com.forthefishking.data.FishSpec;
@@ -267,15 +268,73 @@ public class SpecimenMountEntity extends HangingEntity {
 
     private static final DustParticleOptions ROYAL_GOLD_DUST =
             new DustParticleOptions(new Vector3f(1.0f, 0.84f, 0.22f), 1.15f);
+    private static final DustParticleOptions STARLIGHT_DUST =
+            new DustParticleOptions(new Vector3f(0.62f, 0.90f, 1.0f), 1.0f);
+    private static final DustParticleOptions ABYSSAL_DUST =
+            new DustParticleOptions(new Vector3f(0.58f, 0.24f, 0.95f), 1.05f);
+    private static final DustParticleOptions CELESTIAL_DUST =
+            new DustParticleOptions(new Vector3f(1.0f, 0.95f, 0.62f), 1.25f);
+    private static final DustParticleOptions PEARL_DUST =
+            new DustParticleOptions(new Vector3f(1.0f, 0.94f, 0.96f), 0.75f);
 
     @Override
     public void tick() {
         super.tick();
-        if (this.level().isClientSide() && this.tickCount % 3 == 0 && getMountMaterial().isPrestigious()) {
-            boolean hasKing = getSpecimenData().map(d -> d.tier().isFishKing()).orElse(false);
-            if (hasKing) {
-                spawnRoyalFishKingAura();
+        if (!this.level().isClientSide()) {
+            return;
+        }
+        Optional<SpecimenData> dataOpt = getSpecimenData();
+        if (dataOpt.isEmpty()) {
+            return;
+        }
+        SpecimenData data = dataOpt.get();
+        if (this.tickCount % 3 == 0 && getMountMaterial().isPrestigious() && data.tier().isFishKing()) {
+            spawnRoyalFishKingAura();
+        }
+        if (data.variant().hasAmbientParticles()) {
+            spawnVariantAmbientAura(data.variant());
+        }
+    }
+
+    private void spawnVariantAmbientAura(FishVariant variant) {
+        int interval = variant.isFantasy() ? 4 : 14;
+        if (this.tickCount % interval != 0) {
+            return;
+        }
+        AABB box = this.getBoundingBox();
+        Direction facing = this.getDirection();
+        double nx = facing.getStepX();
+        double nz = facing.getStepZ();
+        double centerX = (box.minX + box.maxX) * 0.5;
+        double centerZ = (box.minZ + box.maxZ) * 0.5;
+        double frontOffset = 0.22 + this.random.nextDouble() * 0.18;
+        double lateralSpan = facing.getAxis() == Direction.Axis.Z ? box.getXsize() : box.getZsize();
+        double lateralJitter = (this.random.nextDouble() - 0.5) * Math.max(0.65, lateralSpan * 0.88);
+        double px = centerX + nx * frontOffset + (facing.getAxis() == Direction.Axis.Z ? lateralJitter : 0.0);
+        double pz = centerZ + nz * frontOffset + (facing.getAxis() == Direction.Axis.X ? lateralJitter : 0.0);
+        double py = box.minY + this.random.nextDouble() * (box.getYsize() + 0.12);
+
+        switch (variant) {
+            case STARLIGHT -> {
+                this.level().addParticle(STARLIGHT_DUST, px, py, pz, 0.0, 0.02, 0.0);
+                if (this.tickCount % 8 == 0) {
+                    this.level().addParticle(ParticleTypes.END_ROD, px, py, pz, 0.0, 0.015, 0.0);
+                }
             }
+            case ABYSSAL -> {
+                this.level().addParticle(ABYSSAL_DUST, px, py, pz, 0.0, 0.014, 0.0);
+                if (this.tickCount % 8 == 0) {
+                    this.level().addParticle(ParticleTypes.REVERSE_PORTAL, px, py, pz, nx * 0.01, 0.01, nz * 0.01);
+                }
+            }
+            case CELESTIAL -> {
+                this.level().addParticle(CELESTIAL_DUST, px, py, pz, nx * 0.006, 0.024, nz * 0.006);
+                this.level().addParticle(this.tickCount % 8 == 0 ? ParticleTypes.END_ROD : ParticleTypes.WAX_ON,
+                        px, py, pz, 0.0, 0.02, 0.0);
+            }
+            case GOLDEN -> this.level().addParticle(ParticleTypes.WAX_ON, px, py, pz, 0.0, 0.012, 0.0);
+            case ALBINO -> this.level().addParticle(PEARL_DUST, px, py, pz, 0.0, 0.01, 0.0);
+            default -> {}
         }
     }
 

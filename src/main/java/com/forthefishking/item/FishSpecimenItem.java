@@ -1,6 +1,7 @@
 package com.forthefishking.item;
 
 import com.forthefishking.core.FishTier;
+import com.forthefishking.core.FishVariant;
 import com.forthefishking.core.SpecimenData;
 import com.forthefishking.registry.ModDataComponents;
 import com.forthefishking.registry.ModItems;
@@ -65,14 +66,23 @@ public class FishSpecimenItem extends Item {
         String key = tier.isFishKing()
                 ? "item.forthefishking.fish_specimen.named_king"
                 : "item.forthefishking.fish_specimen.named";
-        return Component.translatable(key, tier.displayName(), fishName)
+        MutableComponent base = Component.translatable(key, tier.displayName(), fishName)
                 .withStyle(tier.chatFormatting());
+        if (data.variant().isVariant()) {
+            return data.variant().displayName()
+                    .append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
+                    .append(base);
+        }
+        return base;
     }
 
     @Override
     public boolean isFoil(ItemStack stack) {
         return getSpecimenData(stack)
-                .map(data -> data.tier().isFishKing() || data.isPersonalRecord())
+                .map(data -> data.tier().isFishKing()
+                        || data.isPersonalRecord()
+                        || data.variant().isFantasy()
+                        || data.variant() == FishVariant.GOLDEN)
                 .orElse(false);
     }
 
@@ -94,6 +104,14 @@ public class FishSpecimenItem extends Item {
                             .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         }
         tooltip.add(tierLine);
+
+        if (data.variant().isVariant()) {
+            String varKey = data.variant().isFantasy()
+                    ? "tooltip.forthefishking.specimen.variant_fantasy"
+                    : "tooltip.forthefishking.specimen.variant_realistic";
+            tooltip.add(Component.translatable(varKey, data.variant().displayName())
+                    .withStyle(data.variant().isFantasy() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GRAY));
+        }
 
         tooltip.add(Component.translatable("tooltip.forthefishking.specimen.length",
                 Component.literal(data.formattedLength()).withStyle(ChatFormatting.WHITE))

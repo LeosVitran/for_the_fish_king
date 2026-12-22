@@ -86,5 +86,19 @@
   "command.forthefishking.leaderboard_empty": "当前在线玩家尚无钓鱼纪录。",
   "command.forthefishking.leaderboard_length_title": "★ 【全服最长鱼王排行榜】",
   "command.forthefishking.leaderboard_weight_title": "★ 【全服最重鱼王排行榜】",
-  "command.forthefishking.leaderboard_row": "  #%s %s — %s（%s）"
+  "command.forthefishking.leaderboard_row": "  #%s %s — %s（%s）",
+  "variant.forthefishking.normal": "普通",
+  "variant.forthefishking.plump": "肥硕",
+  "variant.forthefishking.slender": "修长",
+  "variant.forthefishking.albino": "白化",
+  "variant.forthefishking.melanistic": "墨影",
+  "variant.forthefishking.golden": "黄金锦鳞",
+  "variant.forthefishking.starlight": "星辉虹彩",
+  "variant.forthefishking.abyssal": "深渊虚空",
+  "variant.forthefishking.celestial": "神圣金芒",
+  "tooltip.forthefishking.specimen.variant_realistic": "稀有品相：%s（自然变种）",
+  "tooltip.forthefishking.specimen.variant_fantasy": "极稀有异变：%s（奇幻珍品）",
+  "chat.forthefishking.realistic_variant_caught": "✦ 发现稀有变种：%s %s！",
+  "chat.forthefishking.fantasy_variant_broadcast": "✦ 【奇幻异变降世】%s 钓获了极其罕见的 %s %s（%s）！",
+  "screen.forthefishking.journal.variants": "品相："
 }

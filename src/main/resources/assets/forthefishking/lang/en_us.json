@@ -86,5 +86,19 @@
   "command.forthefishking.leaderboard_empty": "No online players have fishing records yet.",
   "command.forthefishking.leaderboard_length_title": "★ [Server Longest Fish King Leaderboard]",
   "command.forthefishking.leaderboard_weight_title": "★ [Server Heaviest Fish King Leaderboard]",
-  "command.forthefishking.leaderboard_row": "  #%s %s — %s (%s)"
+  "command.forthefishking.leaderboard_row": "  #%s %s — %s (%s)",
+  "variant.forthefishking.normal": "Normal",
+  "variant.forthefishking.plump": "Plump",
+  "variant.forthefishking.slender": "Slender",
+  "variant.forthefishking.albino": "Albino",
+  "variant.forthefishking.melanistic": "Melanistic",
+  "variant.forthefishking.golden": "Golden",
+  "variant.forthefishking.starlight": "Starlight",
+  "variant.forthefishking.abyssal": "Abyssal",
+  "variant.forthefishking.celestial": "Celestial",
+  "tooltip.forthefishking.specimen.variant_realistic": "Morph: %s (Natural Variant)",
+  "tooltip.forthefishking.specimen.variant_fantasy": "Mythic Morph: %s (Ultra-Rare)",
+  "chat.forthefishking.realistic_variant_caught": "✦ Rare Morph Discovered: %s %s!",
+  "chat.forthefishking.fantasy_variant_broadcast": "✦ [MYTHIC MORPH] %s landed an ultra-rare %s %s (%s)!",
+  "screen.forthefishking.journal.variants": "Morphs: "
 }

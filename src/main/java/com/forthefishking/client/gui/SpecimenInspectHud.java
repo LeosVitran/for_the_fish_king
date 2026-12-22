@@ -103,6 +103,9 @@ public final class SpecimenInspectHud {
                 .append(Component.literal("["))
                 .append(tier.displayName())
                 .append(Component.literal("] "))
+                .append(data.variant().isVariant()
+                        ? data.variant().displayName().append(Component.literal(" "))
+                        : Component.empty())
                 .append(fishName.copy().withStyle(ChatFormatting.WHITE));
         if (data.isPersonalRecord()) {
             titleLine = titleLine.copy()

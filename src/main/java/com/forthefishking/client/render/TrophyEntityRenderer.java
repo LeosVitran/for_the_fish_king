@@ -1,6 +1,7 @@
 package com.forthefishking.client.render;
 
 import com.forthefishking.ForTheFishKing;
+import com.forthefishking.core.FishVariant;
 import com.forthefishking.core.SpecimenData;
 import com.forthefishking.data.FishSpec;
 import com.forthefishking.mixin.EntityTrophyAccessor;
@@ -134,6 +135,7 @@ public final class TrophyEntityRenderer {
             SpecimenData data,
             FishSpec spec,
             boolean flipped,
+            float animTimeTicks,
             PoseStack poseStack,
             MultiBufferSource bufferSource,
             int packedLight
@@ -171,11 +173,14 @@ public final class TrophyEntityRenderer {
             freezeEntityPose(dummy);
 
             MeasuredBounds bounds = getOrMeasureBounds(entityId, dummy, dispatcher);
+            FishVariant variant = data.variant();
             float visualLength = bounds.noseToTailLength();
             float finalScale = computeNormalizedScale(data.lengthCm(), visualLength, spec.renderScaleMultiplier());
+            float scaleY = finalScale * variant.heightScale();
+            float scaleThick = finalScale * variant.thicknessScale();
 
             // Position fish side-flank flush in front of the plaque bed (z = 0.156) using measured thickness
-            float halfThickness = Mth.clamp(bounds.lateralHalfThickness() * finalScale, 0.04f, 0.42f);
+            float halfThickness = Mth.clamp(bounds.lateralHalfThickness() * scaleThick, 0.04f, 0.45f);
             float fishCenterZ = 0.160f + halfThickness + spec.zOffset();
             poseStack.translate(0.0, spec.yOffset(), fishCenterZ);
 
@@ -186,16 +191,19 @@ public final class TrophyEntityRenderer {
                 poseStack.mulPose(Axis.XP.rotationDegrees(spec.pitchOffset()));
             }
 
-            // Uniform 3D scaling preserves sculpted proportions of every modded fish & GeckoLib rig
-            poseStack.scale(finalScale, finalScale, finalScale);
+            // Preserve exact metric nose-to-tail length along Z while applying subtle Plump/Slender body morphs on X/Y
+            poseStack.scale(scaleThick, scaleY, finalScale);
 
             // Shift by exact measured visual center so even off-pivot modded fish center dead-on the plaque
             poseStack.translate(-bounds.centerX(), -bounds.centerY(), -bounds.centerZ());
 
-            dispatcher.setRenderShadow(false);
-            dispatcher.render(dummy, 0.0, 0.0, 0.0, 0.0f, 0.0f, poseStack, bufferSource, packedLight);
+            MultiBufferSource variantBuffer = TintedMultiBufferSource.wrapIfNeeded(bufferSource, variant, animTimeTicks);
+            int renderLight = TintedMultiBufferSource.adjustPackedLight(packedLight, variant);
 
-            float renderedHalfHeight = Math.max(0.12f, bounds.spanY() * 0.5f * finalScale);
+            dispatcher.setRenderShadow(false);
+            dispatcher.render(dummy, 0.0, 0.0, 0.0, 0.0f, 0.0f, poseStack, variantBuffer, renderLight);
+
+            float renderedHalfHeight = Math.max(0.12f, bounds.spanY() * 0.5f * scaleY);
             float renderedLength = visualLength * finalScale;
             return new RenderedFishExtent(renderedHalfHeight, fishCenterZ + halfThickness, renderedLength);
         } catch (Throwable t) {

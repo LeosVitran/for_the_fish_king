@@ -1,6 +1,7 @@
 package com.forthefishking.client.gui;
 
 import com.forthefishking.core.FishTier;
+import com.forthefishking.core.FishVariant;
 import com.forthefishking.item.FishSpecimenItem;
 import com.forthefishking.journal.FishingJournalData;
 import com.forthefishking.registry.ModAttachments;
@@ -294,9 +295,28 @@ public class FishingJournalScreen extends Screen {
         graphics.drawString(this.font,
                 Component.translatable("screen.forthefishking.journal.first_day", rec.firstCaughtDay()),
                 x + 10, metaY + 28, 0xFFAAAAAA, false);
-        graphics.drawString(this.font,
-                Component.literal(speciesId.getNamespace()).withStyle(ChatFormatting.DARK_GRAY),
-                x + 10, metaY + 44, 0xFF777777, false);
+
+        if (!rec.discoveredVariants().isEmpty()) {
+            net.minecraft.network.chat.MutableComponent varsText = Component.translatable("screen.forthefishking.journal.variants");
+            int shown = 0;
+            for (FishVariant v : rec.discoveredVariants()) {
+                if (shown > 0) {
+                    varsText.append(Component.literal(" "));
+                }
+                varsText.append(v.displayName());
+                if (++shown >= 3) {
+                    break;
+                }
+            }
+            if (rec.discoveredVariants().size() > 3) {
+                varsText.append(Component.literal(" +" + (rec.discoveredVariants().size() - 3)).withStyle(ChatFormatting.GRAY));
+            }
+            graphics.drawString(this.font, varsText, x + 10, metaY + 42, 0xFFD8D0E8, false);
+        } else {
+            graphics.drawString(this.font,
+                    Component.literal(speciesId.getNamespace()).withStyle(ChatFormatting.DARK_GRAY),
+                    x + 10, metaY + 44, 0xFF777777, false);
+        }
     }
 
     @Override
