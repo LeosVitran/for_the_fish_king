@@ -36,7 +36,7 @@ public final class BiteHintTracker {
     }
 
     public void onHookBite(FishingHook hook, int hookLuck) {
-        if (hook == null || hook.level.isClientSide || !(hook.level instanceof ServerLevel serverLevel)) {
+        if (hook == null || hook.level().isClientSide || !(hook.level() instanceof ServerLevel serverLevel)) {
             return;
         }
 

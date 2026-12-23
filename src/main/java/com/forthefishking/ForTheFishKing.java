@@ -6,6 +6,7 @@ import com.forthefishking.data.FishSpecManager;
 import com.forthefishking.fishing.FishingInterceptHandler;
 import com.forthefishking.journal.FishKingCommands;
 import com.forthefishking.network.ModNetworking;
+import com.forthefishking.registry.ModCreativeTabs;
 import com.forthefishking.registry.ModEntities;
 import com.forthefishking.registry.ModItems;
 import com.forthefishking.registry.ModMenus;
@@ -34,6 +35,7 @@ public class ForTheFishKing {
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
 
         ModItems.register(modEventBus);
+        ModCreativeTabs.register(modEventBus);
         ModEntities.register(modEventBus);
         ModMenus.register(modEventBus);
         ModSounds.register(modEventBus);
@@ -46,7 +48,7 @@ public class ForTheFishKing {
         MinecraftForge.EVENT_BUS.addListener(FishKingCommands::onRegisterCommands);
         MinecraftForge.EVENT_BUS.register(new FishingInterceptHandler());
 
-        LOGGER.info("Initialized For the Fish King! 1.19.2 Forge (mod_id={})", MOD_ID);
+        LOGGER.info("Initialized For the Fish King! 1.20.1 Forge (mod_id={})", MOD_ID);
     }
 
     private void onAddReloadListeners(AddReloadListenerEvent event) {

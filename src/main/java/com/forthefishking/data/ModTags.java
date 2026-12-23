@@ -2,8 +2,6 @@ package com.forthefishking.data;
 
 import com.forthefishking.ForTheFishKing;
 import com.forthefishking.registry.ModItems;
-import net.minecraft.core.Registry;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;

@@ -56,7 +56,7 @@ public class SpecimenMountItem extends Item {
     protected boolean canPlaceAt(Level level, BlockPos pos, Direction facing) {
         BlockPos supportPos = pos.relative(facing.getOpposite());
         return level.getBlockState(supportPos).isFaceSturdy(level, supportPos, facing)
-                && level.getBlockState(pos).getMaterial().isReplaceable();
+                && level.getBlockState(pos).canBeReplaced();
     }
 
     protected InteractionResult placeMountEntity(Level level, BlockPos pos, Direction facing, Player player, ItemStack stack) {

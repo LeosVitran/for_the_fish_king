@@ -7,7 +7,7 @@ import com.forthefishking.data.FishSpec;
 import com.forthefishking.mixin.EntityTrophyAccessor;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Vector3f;
+import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -157,9 +157,9 @@ public final class TrophyEntityRenderer {
             poseStack.translate(0.0, spec.yOffset(), fishCenterZ);
 
             float baseSideYaw = flipped ? 90.0f : -90.0f;
-            poseStack.mulPose(Vector3f.YP.rotationDegrees(baseSideYaw + spec.yawOffset()));
+            poseStack.mulPose(Axis.YP.rotationDegrees(baseSideYaw + spec.yawOffset()));
             if (spec.pitchOffset() != 0.0f) {
-                poseStack.mulPose(Vector3f.XP.rotationDegrees(spec.pitchOffset()));
+                poseStack.mulPose(Axis.XP.rotationDegrees(spec.pitchOffset()));
             }
 
             poseStack.scale(scaleThick, scaleY, finalScale);

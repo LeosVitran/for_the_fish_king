@@ -30,7 +30,6 @@ import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.event.RegisterItemDecorationsEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.ScreenEvent;
-import net.minecraftforge.client.event.TextureStitchEvent;
 import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.event.TickEvent;
@@ -75,11 +74,6 @@ public final class ForTheFishKingClient {
         @SubscribeEvent
         public static void onRegisterAdditionalModels(ModelEvent.RegisterAdditional event) {
             SpecimenModelRegistry.onRegisterAdditionalModels(event);
-        }
-
-        @SubscribeEvent
-        public static void onTextureStitch(TextureStitchEvent.Pre event) {
-            SpecimenModelRegistry.onTextureStitch(event);
         }
 
         @SubscribeEvent

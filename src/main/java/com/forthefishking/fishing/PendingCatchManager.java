@@ -154,9 +154,9 @@ public final class PendingCatchManager {
             return;
         }
         if (forceDropAtFeet) {
-            ItemEntity drop = new ItemEntity(player.level, player.getX(), player.getY() + 0.25, player.getZ(), stack);
+            ItemEntity drop = new ItemEntity(player.level(), player.getX(), player.getY() + 0.25, player.getZ(), stack);
             drop.setDefaultPickUpDelay();
-            player.level.addFreshEntity(drop);
+            player.level().addFreshEntity(drop);
             return;
         }
         boolean added = player.getInventory().add(stack);

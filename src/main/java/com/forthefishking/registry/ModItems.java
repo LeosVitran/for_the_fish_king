@@ -31,7 +31,7 @@ public final class ModItems {
         for (MountMaterial material : MountMaterial.values()) {
             MOUNT_ITEMS.put(material, ITEMS.register(
                     material.itemId(),
-                    () -> new SpecimenMountItem(material, new Item.Properties().tab(ModCreativeTabs.MAIN_TAB))
+                    () -> new SpecimenMountItem(material, new Item.Properties())
             ));
         }
     }
@@ -40,16 +40,16 @@ public final class ModItems {
     public static final RegistryObject<SpecimenMountItem> GILDED_KING_SPECIMEN_MOUNT = MOUNT_ITEMS.get(MountMaterial.GILDED_KING);
 
     public static final RegistryObject<FishingJournalItem> FISHING_JOURNAL =
-            ITEMS.register("fishing_journal", () -> new FishingJournalItem(new Item.Properties().tab(ModCreativeTabs.MAIN_TAB)));
+            ITEMS.register("fishing_journal", () -> new FishingJournalItem(new Item.Properties()));
 
     public static final RegistryObject<TrophyBaitItem> TROPHY_BAIT =
-            ITEMS.register("trophy_bait", () -> new TrophyBaitItem(1.5, false, new Item.Properties().tab(ModCreativeTabs.MAIN_TAB)));
+            ITEMS.register("trophy_bait", () -> new TrophyBaitItem(1.5, false, new Item.Properties()));
 
     public static final RegistryObject<TrophyBaitItem> FISH_KING_BAIT =
-            ITEMS.register("fish_king_bait", () -> new TrophyBaitItem(3.5, true, new Item.Properties().tab(ModCreativeTabs.MAIN_TAB)));
+            ITEMS.register("fish_king_bait", () -> new TrophyBaitItem(3.5, true, new Item.Properties()));
 
     public static final RegistryObject<SpecimenCaseItem> SPECIMEN_CASE =
-            ITEMS.register("specimen_case", () -> new SpecimenCaseItem(new Item.Properties().tab(ModCreativeTabs.MAIN_TAB)));
+            ITEMS.register("specimen_case", () -> new SpecimenCaseItem(new Item.Properties()));
 
     private ModItems() {}
 

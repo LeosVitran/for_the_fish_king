@@ -11,13 +11,12 @@ import com.forthefishking.entity.SpecimenMountEntity;
 import com.forthefishking.item.FishSpecimenItem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Vector3f;
+import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.ModelBlockRenderer;
 import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.block.model.ItemTransforms;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -30,6 +29,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.client.model.data.ModelData;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -76,7 +76,7 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
             case EAST -> 90.0f;
             default -> 0.0f;
         };
-        poseStack.mulPose(Vector3f.YP.rotationDegrees(yawDeg));
+        poseStack.mulPose(Axis.YP.rotationDegrees(yawDeg));
         poseStack.translate(0.0, 0.0, -SpecimenMountBounds.WALL_DEPTH * 0.5);
 
         ModelBlockRenderer blockRenderer = Minecraft.getInstance().getBlockRenderer().getModelRenderer();
@@ -125,7 +125,7 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
             double distSqr = this.entityRenderDispatcher.distanceToSqr(entity);
             if (distSqr <= (double) lodDist * (double) lodDist) {
                 fishExtent = TrophyEntityRenderer.tryRender(
-                        entity.level, data, spec, entity.isFlipped(), animTime, poseStack, bufferSource, packedLight
+                        entity.level(), data, spec, entity.isFlipped(), animTime, poseStack, bufferSource, packedLight
                 );
             }
 
@@ -225,13 +225,13 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
         poseStack.pushPose();
         poseStack.translate(0.0, spec.yOffset(), fishCenterZ);
         if (flipped) {
-            poseStack.mulPose(Vector3f.YP.rotationDegrees(180.0f));
+            poseStack.mulPose(Axis.YP.rotationDegrees(180.0f));
         }
         if (spec.yawOffset() != 0.0f) {
-            poseStack.mulPose(Vector3f.YP.rotationDegrees(spec.yawOffset()));
+            poseStack.mulPose(Axis.YP.rotationDegrees(spec.yawOffset()));
         }
         if (spec.pitchOffset() != 0.0f) {
-            poseStack.mulPose(Vector3f.XP.rotationDegrees(spec.pitchOffset()));
+            poseStack.mulPose(Axis.XP.rotationDegrees(spec.pitchOffset()));
         }
         poseStack.scale(finalScale, scaleY, depthScale);
         poseStack.translate(-bounds.centerX(), -bounds.centerY(), -bounds.centerZ());
@@ -270,22 +270,23 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
         poseStack.pushPose();
         poseStack.translate(0.0, spec.yOffset(), fishZ);
         if (entity.isFlipped()) {
-            poseStack.mulPose(Vector3f.YP.rotationDegrees(180.0f));
+            poseStack.mulPose(Axis.YP.rotationDegrees(180.0f));
         }
         if (spec.yawOffset() != 0.0f) {
-            poseStack.mulPose(Vector3f.YP.rotationDegrees(spec.yawOffset()));
+            poseStack.mulPose(Axis.YP.rotationDegrees(spec.yawOffset()));
         }
         if (rotateDiagonalSprite) {
-            poseStack.mulPose(Vector3f.ZP.rotationDegrees(-45.0f));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(-45.0f));
         }
         poseStack.scale(scale, scaleY, Mth.clamp(0.6f + scale * 0.25f, 0.6f, 1.5f));
         itemRenderer.renderStatic(
                 itemStack,
-                ItemTransforms.TransformType.FIXED,
+                ItemDisplayContext.FIXED,
                 packedLight,
                 OverlayTexture.NO_OVERLAY,
                 poseStack,
                 bufferSource,
+                entity.level(),
                 entity.getId()
         );
         poseStack.popPose();

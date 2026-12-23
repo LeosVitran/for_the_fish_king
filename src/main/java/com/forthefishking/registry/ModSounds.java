@@ -23,7 +23,7 @@ public final class ModSounds {
     private ModSounds() {}
 
     private static RegistryObject<SoundEvent> registerVariable(String name) {
-        return SOUND_EVENTS.register(name, () -> new SoundEvent(ForTheFishKing.id(name)));
+        return SOUND_EVENTS.register(name, () -> SoundEvent.createVariableRangeEvent(ForTheFishKing.id(name)));
     }
 
     public static void register(IEventBus modEventBus) {

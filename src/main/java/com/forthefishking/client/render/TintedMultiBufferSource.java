@@ -9,7 +9,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 
 /**
- * 1.19.2 Forge {@link MultiBufferSource} wrapper applying realistic & fantasy {@link FishVariant}
+ * 1.20.1 Forge {@link MultiBufferSource} wrapper applying realistic & fantasy {@link FishVariant}
  * coloration, pearl-white overlay blending, subtle animated sheen, and emissive lighting boost.
  */
 public final class TintedMultiBufferSource implements MultiBufferSource {

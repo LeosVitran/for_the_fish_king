@@ -29,7 +29,7 @@ public abstract class FishingHookBiteMixin {
     @Inject(method = "catchingFish", at = @At("TAIL"))
     private void forthefishking$detectBiteTransition(BlockPos pos, CallbackInfo ci) {
         FishingHook self = (FishingHook) (Object) this;
-        if (self.level.isClientSide) {
+        if (self.level().isClientSide) {
             return;
         }
         boolean isNibblingNow = this.nibble > 0;

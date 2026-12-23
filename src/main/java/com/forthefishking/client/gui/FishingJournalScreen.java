@@ -5,9 +5,8 @@ import com.forthefishking.core.FishVariant;
 import com.forthefishking.item.FishSpecimenItem;
 import com.forthefishking.journal.FishingJournalData;
 import com.forthefishking.journal.JournalStorage;
-import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiComponent;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -65,29 +64,29 @@ public class FishingJournalScreen extends Screen {
         int left = (this.width - PANEL_W) / 2;
         int top = (this.height - PANEL_H) / 2;
 
-        this.sortButton = new Button(left + PANEL_W - 104, top + 8, 94, 18, sortLabel(), btn -> {
+        this.sortButton = Button.builder(sortLabel(), btn -> {
             sortMode = sortMode.next();
             page = 0;
             refreshEntries();
             btn.setMessage(sortLabel());
             updateNavButtons();
-        });
+        }).bounds(left + PANEL_W - 104, top + 8, 94, 18).build();
         this.addRenderableWidget(this.sortButton);
 
-        this.prevButton = new Button(left + 12, top + PANEL_H - 26, 22, 18, Component.literal("<"), btn -> {
+        this.prevButton = Button.builder(Component.literal("<"), btn -> {
             if (page > 0) {
                 page--;
                 updateNavButtons();
             }
-        });
+        }).bounds(left + 12, top + PANEL_H - 26, 22, 18).build();
         this.addRenderableWidget(this.prevButton);
 
-        this.nextButton = new Button(left + 124, top + PANEL_H - 26, 22, 18, Component.literal(">"), btn -> {
+        this.nextButton = Button.builder(Component.literal(">"), btn -> {
             if ((page + 1) * PAGE_SIZE < sortedEntries.size()) {
                 page++;
                 updateNavButtons();
             }
-        });
+        }).bounds(left + 124, top + PANEL_H - 26, 22, 18).build();
         this.addRenderableWidget(this.nextButton);
 
         updateNavButtons();
@@ -155,33 +154,33 @@ public class FishingJournalScreen extends Screen {
     }
 
     @Override
-    public void render(PoseStack poseStack, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(poseStack);
+    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        this.renderBackground(guiGraphics);
 
         int left = (this.width - PANEL_W) / 2;
         int top = (this.height - PANEL_H) / 2;
 
-        GuiComponent.fill(poseStack, left, top, left + PANEL_W, top + PANEL_H, 0xF0241A13);
-        CatchDecisionHud.drawOutline(poseStack, left, top, PANEL_W, PANEL_H, 0xFF9E7B48);
-        GuiComponent.fill(poseStack, left + 4, top + 34, left + PANEL_W - 4, top + 35, 0xFF7D5F39);
-        GuiComponent.fill(poseStack, left + 154, top + 38, left + 156, top + PANEL_H - 8, 0xAA6A5031);
+        guiGraphics.fill(left, top, left + PANEL_W, top + PANEL_H, 0xF0241A13);
+        guiGraphics.renderOutline(left, top, PANEL_W, PANEL_H, 0xFF9E7B48);
+        guiGraphics.fill(left + 4, top + 34, left + PANEL_W - 4, top + 35, 0xFF7D5F39);
+        guiGraphics.fill(left + 154, top + 38, left + 156, top + PANEL_H - 8, 0xAA6A5031);
 
         FishingJournalData journal = getJournal();
 
-        this.font.drawShadow(poseStack, this.title, left + 12, top + 10, 0xFFFFD86B);
+        guiGraphics.drawString(this.font, this.title, left + 12, top + 10, 0xFFFFD86B, true);
         Component summary = Component.translatable(
                 "screen.forthefishking.journal.summary",
                 journal.discoveredSpeciesCount(),
                 journal.totalCatchCount(),
                 journal.totalFishKingCount()
         ).withStyle(ChatFormatting.GRAY);
-        this.font.draw(poseStack, summary, left + 12, top + 22, 0xFFCCCCCC);
+        guiGraphics.drawString(this.font, summary, left + 12, top + 22, 0xFFCCCCCC, false);
 
         if (sortedEntries.isEmpty()) {
             Component emptyText = Component.translatable("screen.forthefishking.journal.empty")
                     .withStyle(ChatFormatting.GRAY);
-            GuiComponent.drawCenteredString(poseStack, this.font, emptyText, left + PANEL_W / 2, top + PANEL_H / 2, 0xFFAAAAAA);
-            super.render(poseStack, mouseX, mouseY, partialTick);
+            guiGraphics.drawCenteredString(this.font, emptyText, left + PANEL_W / 2, top + PANEL_H / 2, 0xFFAAAAAA);
+            super.render(guiGraphics, mouseX, mouseY, partialTick);
             return;
         }
 
@@ -207,31 +206,31 @@ public class FishingJournalScreen extends Screen {
             int bg = isSelected ? 0xFF4A3826 : (isHovered ? 0xFF392B1E : 0xFF2D2218);
             int border = isSelected ? 0xFFFFD86B : (0xFF000000 | (rec.bestTier().colorRgb() & 0xFFFFFF));
 
-            GuiComponent.fill(poseStack, cellX, cellY, cellX + 28, cellY + 28, bg);
-            CatchDecisionHud.drawOutline(poseStack, cellX, cellY, 28, 28, border);
+            guiGraphics.fill(cellX, cellY, cellX + 28, cellY + 28, bg);
+            guiGraphics.renderOutline(cellX, cellY, 28, 28, border);
 
             Item item = ForgeRegistries.ITEMS.getValue(id);
             if (item != null) {
-                this.itemRenderer.renderAndDecorateFakeItem(new ItemStack(item), cellX + 6, cellY + 6);
+                guiGraphics.renderFakeItem(new ItemStack(item), cellX + 6, cellY + 6);
             }
 
             if (rec.fishKingCount() > 0) {
-                this.font.drawShadow(poseStack, "★", cellX + 20, cellY + 2, 0xFFFFC83D);
+                guiGraphics.drawString(this.font, "★", cellX + 20, cellY + 2, 0xFFFFC83D, true);
             }
         }
 
         int totalPages = Math.max(1, (int) Math.ceil(sortedEntries.size() / (double) PAGE_SIZE));
-        GuiComponent.drawCenteredString(poseStack, this.font, (page + 1) + " / " + totalPages, left + 79, top + PANEL_H - 21, 0xFFD8C5A8);
+        guiGraphics.drawCenteredString(this.font, (page + 1) + " / " + totalPages, left + 79, top + PANEL_H - 21, 0xFFD8C5A8);
 
         if (selectedSpecies != null) {
-            journal.getRecord(selectedSpecies).ifPresent(rec -> renderDetailPanel(poseStack, left + 166, top + 46, selectedSpecies, rec));
+            journal.getRecord(selectedSpecies).ifPresent(rec -> renderDetailPanel(guiGraphics, left + 166, top + 46, selectedSpecies, rec));
         }
 
-        super.render(poseStack, mouseX, mouseY, partialTick);
+        super.render(guiGraphics, mouseX, mouseY, partialTick);
     }
 
     private void renderDetailPanel(
-            PoseStack poseStack,
+            GuiGraphics guiGraphics,
             int x,
             int y,
             ResourceLocation speciesId,
@@ -241,40 +240,40 @@ public class FishingJournalScreen extends Screen {
         FishTier tier = rec.bestTier();
         int accent = 0xFF000000 | (tier.colorRgb() & 0xFFFFFF);
 
-        GuiComponent.fill(poseStack, x, y, x + cardW, y + 144, 0xFF2F241A);
-        GuiComponent.fill(poseStack, x, y, x + cardW, y + 2, accent);
-        CatchDecisionHud.drawOutline(poseStack, x, y, cardW, 144, 0xFF6B5237);
+        guiGraphics.fill(x, y, x + cardW, y + 144, 0xFF2F241A);
+        guiGraphics.fill(x, y, x + cardW, y + 2, accent);
+        guiGraphics.renderOutline(x, y, cardW, 144, 0xFF6B5237);
 
         Item item = ForgeRegistries.ITEMS.getValue(speciesId);
-        GuiComponent.fill(poseStack, x + 8, y + 10, x + 32, y + 34, 0xFF211812);
-        CatchDecisionHud.drawOutline(poseStack, x + 8, y + 10, 24, 24, accent);
+        guiGraphics.fill(x + 8, y + 10, x + 32, y + 34, 0xFF211812);
+        guiGraphics.renderOutline(x + 8, y + 10, 24, 24, accent);
         if (item != null) {
-            this.itemRenderer.renderAndDecorateFakeItem(new ItemStack(item), x + 12, y + 14);
+            guiGraphics.renderFakeItem(new ItemStack(item), x + 12, y + 14);
         }
 
         Component fishName = FishSpecimenItem.resolveFishDisplayName(speciesId);
-        this.font.drawShadow(poseStack, fishName, x + 38, y + 12, 0xFFFFFFFF);
-        this.font.drawShadow(poseStack, tier.displayName(), x + 38, y + 24, tier.colorRgb());
+        guiGraphics.drawString(this.font, fishName, x + 38, y + 12, 0xFFFFFFFF, true);
+        guiGraphics.drawString(this.font, tier.displayName(), x + 38, y + 24, tier.colorRgb(), true);
 
         int rowY = y + 44;
-        GuiComponent.fill(poseStack, x + 8, rowY - 2, x + cardW - 8, rowY + 34, 0xAA1F1711);
-        this.font.draw(poseStack,
+        guiGraphics.fill(x + 8, rowY - 2, x + cardW - 8, rowY + 34, 0xAA1F1711);
+        guiGraphics.drawString(this.font,
                 Component.translatable("screen.forthefishking.journal.best_length", rec.formattedBestLength()),
-                x + 12, rowY + 3, 0xFF7CE8FF);
-        this.font.draw(poseStack,
+                x + 12, rowY + 3, 0xFF7CE8FF, false);
+        guiGraphics.drawString(this.font,
                 Component.translatable("screen.forthefishking.journal.best_weight", rec.formattedBestWeight()),
-                x + 12, rowY + 18, 0xFF88FF99);
+                x + 12, rowY + 18, 0xFF88FF99, false);
 
         int metaY = rowY + 44;
-        this.font.draw(poseStack,
+        guiGraphics.drawString(this.font,
                 Component.translatable("screen.forthefishking.journal.catch_count", rec.catchCount()),
-                x + 10, metaY, 0xFFDDD2C0);
-        this.font.draw(poseStack,
+                x + 10, metaY, 0xFFDDD2C0, false);
+        guiGraphics.drawString(this.font,
                 Component.translatable("screen.forthefishking.journal.king_count", rec.fishKingCount()),
-                x + 10, metaY + 14, 0xFFFFD86B);
-        this.font.draw(poseStack,
+                x + 10, metaY + 14, 0xFFFFD86B, false);
+        guiGraphics.drawString(this.font,
                 Component.translatable("screen.forthefishking.journal.first_day", rec.firstCaughtDay()),
-                x + 10, metaY + 28, 0xFFAAAAAA);
+                x + 10, metaY + 28, 0xFFAAAAAA, false);
 
         if (!rec.discoveredVariants().isEmpty()) {
             MutableComponent varsText = Component.translatable("screen.forthefishking.journal.variants");
@@ -291,11 +290,11 @@ public class FishingJournalScreen extends Screen {
             if (rec.discoveredVariants().size() > 3) {
                 varsText.append(Component.literal(" +" + (rec.discoveredVariants().size() - 3)).withStyle(ChatFormatting.GRAY));
             }
-            this.font.draw(poseStack, varsText, x + 10, metaY + 42, 0xFFD8D0E8);
+            guiGraphics.drawString(this.font, varsText, x + 10, metaY + 42, 0xFFD8D0E8, false);
         } else {
-            this.font.draw(poseStack,
+            guiGraphics.drawString(this.font,
                     Component.literal(speciesId.getNamespace()).withStyle(ChatFormatting.DARK_GRAY),
-                    x + 10, metaY + 44, 0xFF777777);
+                    x + 10, metaY + 44, 0xFF777777, false);
         }
     }
 

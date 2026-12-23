@@ -48,20 +48,20 @@ public final class FishKingCommands {
             return 0;
         }
         FishingJournalData journal = JournalStorage.getServerJournal(player);
-        source.sendSuccess(Component.translatable(
+        source.sendSuccess(() -> Component.translatable(
                 "command.forthefishking.stats_header",
                 journal.discoveredSpeciesCount(),
                 journal.totalCatchCount(),
                 journal.totalFishKingCount()
         ).withStyle(ChatFormatting.GOLD), false);
 
-        journal.longestOverall().ifPresent(entry -> source.sendSuccess(Component.translatable(
+        journal.longestOverall().ifPresent(entry -> source.sendSuccess(() -> Component.translatable(
                 "command.forthefishking.stats_longest",
                 FishSpecimenItem.resolveFishDisplayName(entry.getKey()),
                 entry.getValue().formattedBestLength()
         ).withStyle(ChatFormatting.AQUA), false));
 
-        journal.heaviestOverall().ifPresent(entry -> source.sendSuccess(Component.translatable(
+        journal.heaviestOverall().ifPresent(entry -> source.sendSuccess(() -> Component.translatable(
                 "command.forthefishking.stats_heaviest",
                 FishSpecimenItem.resolveFishDisplayName(entry.getKey()),
                 entry.getValue().formattedBestWeight()
@@ -81,7 +81,7 @@ public final class FishKingCommands {
         }
 
         if (rows.isEmpty()) {
-            source.sendSuccess(Component.translatable("command.forthefishking.leaderboard_empty")
+            source.sendSuccess(() -> Component.translatable("command.forthefishking.leaderboard_empty")
                     .withStyle(ChatFormatting.GRAY), false);
             return 1;
         }
@@ -91,7 +91,7 @@ public final class FishKingCommands {
                 : Comparator.comparingDouble((LeaderboardRow r) -> r.record().bestLengthCm()).reversed();
         rows.sort(cmp);
 
-        source.sendSuccess(Component.translatable(
+        source.sendSuccess(() -> Component.translatable(
                 byWeight ? "command.forthefishking.leaderboard_weight_title" : "command.forthefishking.leaderboard_length_title"
         ).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
 
@@ -101,7 +101,7 @@ public final class FishKingCommands {
             int rank = i + 1;
             String valueText = byWeight ? row.record().formattedBestWeight() : row.record().formattedBestLength();
             ChatFormatting rankColor = rank == 1 ? ChatFormatting.GOLD : (rank == 2 ? ChatFormatting.AQUA : ChatFormatting.WHITE);
-            source.sendSuccess(Component.translatable(
+            source.sendSuccess(() -> Component.translatable(
                     "command.forthefishking.leaderboard_row",
                     rank,
                     row.playerName(),

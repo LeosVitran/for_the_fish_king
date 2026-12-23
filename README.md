@@ -1,6 +1,6 @@
 # 《为了鱼王！》 For the Fish King!
 
-> **Minecraft 1.21.1 · NeoForge**  
+> **Minecraft 1.20.1 · Forge**  
 > **通用 3D 鱼类实体标本与鱼王展厅框架（Universal 3D Fish Specimen & Trophy Hall Framework）**
 
 **不污染整合包鱼池、不强迫拉条小游戏**——《为了鱼王！》把原版与全网主流鱼类模组钓上来的每一条鱼，都接入**统一真实体长（`100 cm = 1.0 格`）、全鱼种自然体色与极稀有奇幻品相、一键分流（标本 / 可堆叠食材）以及 3D 立体挂墙标本展厅**！

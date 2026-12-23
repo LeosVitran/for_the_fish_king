@@ -13,6 +13,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -178,12 +179,12 @@ public class SpecimenMountEntity extends HangingEntity {
     public boolean survives() {
         Direction dir = this.direction != null ? this.direction : Direction.NORTH;
         BlockPos supportPos = this.pos.relative(dir.getOpposite());
-        if (!this.level.getBlockState(supportPos).isFaceSturdy(this.level, supportPos, dir)) {
+        if (!this.level().getBlockState(supportPos).isFaceSturdy(this.level(), supportPos, dir)) {
             return false;
         }
 
         AABB anchorCheck = SpecimenMountBounds.computeWallBox(this.pos, dir, 0.0f).deflate(0.05);
-        List<SpecimenMountEntity> overlapping = this.level.getEntitiesOfClass(
+        List<SpecimenMountEntity> overlapping = this.level().getEntitiesOfClass(
                 SpecimenMountEntity.class, anchorCheck,
                 other -> other != this && other.pos.equals(this.pos) && other.getDirection() == dir
         );
@@ -196,7 +197,7 @@ public class SpecimenMountEntity extends HangingEntity {
 
         if (!hasSpecimen()) {
             if (held.getItem() instanceof FishSpecimenItem && FishSpecimenItem.getSpecimenData(held).isPresent()) {
-                if (!this.level.isClientSide) {
+                if (!this.level().isClientSide) {
                     setSpecimenStack(held);
                     if (!player.getAbilities().instabuild) {
                         held.shrink(1);
@@ -204,24 +205,24 @@ public class SpecimenMountEntity extends HangingEntity {
                     this.playSound(SoundEvents.ITEM_FRAME_ADD_ITEM, 1.0f, 1.0f);
                     this.gameEvent(GameEvent.BLOCK_CHANGE, player);
                 }
-                return InteractionResult.sidedSuccess(this.level.isClientSide);
+                return InteractionResult.sidedSuccess(this.level().isClientSide);
             }
             return InteractionResult.PASS;
         }
 
         if (player.isShiftKeyDown()) {
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide) {
                 popSpecimenToPlayer(player);
             }
-            return InteractionResult.sidedSuccess(this.level.isClientSide);
+            return InteractionResult.sidedSuccess(this.level().isClientSide);
         }
 
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide) {
             setFlipped(!isFlipped());
             this.playSound(SoundEvents.ITEM_FRAME_ROTATE_ITEM, 0.85f, 1.0f);
             this.gameEvent(GameEvent.BLOCK_CHANGE, player);
         }
-        return InteractionResult.sidedSuccess(this.level.isClientSide);
+        return InteractionResult.sidedSuccess(this.level().isClientSide);
     }
 
     @Override
@@ -230,7 +231,7 @@ public class SpecimenMountEntity extends HangingEntity {
             return false;
         }
         if (hasSpecimen() && !(source.getEntity() instanceof Player p && p.getAbilities().instabuild)) {
-            if (!this.level.isClientSide) {
+            if (!this.level().isClientSide) {
                 Entity attacker = source.getEntity();
                 if (attacker instanceof Player player) {
                     popSpecimenToPlayer(player);
@@ -257,7 +258,7 @@ public class SpecimenMountEntity extends HangingEntity {
         ItemStack specimen = getSpecimenStack().copy();
         setSpecimenStack(ItemStack.EMPTY);
         this.playSound(SoundEvents.ITEM_FRAME_REMOVE_ITEM, 1.0f, 1.0f);
-        if (!specimen.isEmpty() && this.level.getGameRules().getBoolean(GameRules.RULE_DOENTITYDROPS)) {
+        if (!specimen.isEmpty() && this.level().getGameRules().getBoolean(GameRules.RULE_DOENTITYDROPS)) {
             this.spawnAtLocation(specimen, 0.1f);
         }
     }
@@ -265,7 +266,7 @@ public class SpecimenMountEntity extends HangingEntity {
     @Override
     public void dropItem(@Nullable Entity breaker) {
         this.playSound(SoundEvents.ITEM_FRAME_BREAK, 1.0f, 1.0f);
-        if (!this.level.getGameRules().getBoolean(GameRules.RULE_DOENTITYDROPS)) {
+        if (!this.level().getGameRules().getBoolean(GameRules.RULE_DOENTITYDROPS)) {
             return;
         }
         if (breaker instanceof Player player && player.getAbilities().instabuild) {
@@ -287,7 +288,7 @@ public class SpecimenMountEntity extends HangingEntity {
     @Override
     public void tick() {
         super.tick();
-        if (!this.level.isClientSide) {
+        if (!this.level().isClientSide) {
             return;
         }
         Optional<SpecimenData> dataOpt = getSpecimenData();
@@ -320,9 +321,9 @@ public class SpecimenMountEntity extends HangingEntity {
         double py = box.maxY + 0.05 + this.random.nextDouble() * 0.16;
 
         switch (variant) {
-            case STARLIGHT -> this.level.addParticle(ParticleTypes.END_ROD, px, py, pz, 0.0, 0.012, 0.0);
-            case ABYSSAL -> this.level.addParticle(ParticleTypes.REVERSE_PORTAL, px, py, pz, 0.0, 0.008, 0.0);
-            case CELESTIAL -> this.level.addParticle(
+            case STARLIGHT -> this.level().addParticle(ParticleTypes.END_ROD, px, py, pz, 0.0, 0.012, 0.0);
+            case ABYSSAL -> this.level().addParticle(ParticleTypes.REVERSE_PORTAL, px, py, pz, 0.0, 0.008, 0.0);
+            case CELESTIAL -> this.level().addParticle(
                     this.random.nextBoolean() ? ParticleTypes.END_ROD : ParticleTypes.WAX_ON,
                     px, py, pz, 0.0, 0.014, 0.0
             );
@@ -346,7 +347,7 @@ public class SpecimenMountEntity extends HangingEntity {
         double crownZ = centerZ + nz * 0.24 + (facing.getAxis() == Direction.Axis.X ? crownSpread : 0.0);
         double crownY = box.maxY + 0.14 + this.random.nextDouble() * 0.20;
 
-        this.level.addParticle(
+        this.level().addParticle(
                 this.random.nextBoolean() ? ParticleTypes.END_ROD : ParticleTypes.WAX_ON,
                 crownX, crownY, crownZ, 0.0, 0.012, 0.0
         );
@@ -363,7 +364,7 @@ public class SpecimenMountEntity extends HangingEntity {
 
     @Override
     public void move(MoverType type, Vec3 pos) {
-        if (!this.level.isClientSide && this.isAlive() && pos.lengthSqr() > 0.0) {
+        if (!this.level().isClientSide && this.isAlive() && pos.lengthSqr() > 0.0) {
             this.kill();
             this.dropItem(null);
         }
@@ -412,14 +413,14 @@ public class SpecimenMountEntity extends HangingEntity {
     }
 
     @Override
-    public Packet<?> getAddEntityPacket() {
+    public Packet<ClientGamePacketListener> getAddEntityPacket() {
         return new ClientboundAddEntityPacket(this, this.direction.get3DDataValue(), this.pos);
     }
 
     @Override
     public void recreateFromPacket(ClientboundAddEntityPacket packet) {
         super.recreateFromPacket(packet);
-        this.pos = new BlockPos(packet.getX(), packet.getY(), packet.getZ());
+        this.pos = BlockPos.containing(packet.getX(), packet.getY(), packet.getZ());
         Direction dir = Direction.from3DDataValue(packet.getData());
         this.setDirection(dir.getAxis().isHorizontal() ? dir : Direction.NORTH);
         this.syncPacketPositionCodec(this.getX(), this.getY(), this.getZ());

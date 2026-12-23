@@ -2,6 +2,14 @@
 
 All notable changes to **For the Fish King! (《为了鱼王！》)** are documented here.
 
+## [1.0.0-forge-1.20.1] - 2026-12-23
+
+### Ported to Minecraft 1.20.1 Forge
+- Full feature-parity port to **Minecraft 1.20.1 (Forge 47.3.0 / Java 17)**, including:
+  - `GuiGraphics`-based Top-Center Catch Decision Banner, Specimen Inspect HUD, Fishing Journal Screen, Specimen Case Screen, and Specimen Item Decorator.
+  - Block atlas stitching via `assets/minecraft/atlases/blocks.json` and native `minecraft:cherry_planks` Cherry Specimen Mount recipe.
+  - Forge `SimpleChannel` networking, ItemStack NBT `SpecimenData` & `SpecimenCaseMenu` storage, and death-persistent `JournalStorage` (`PlayerEvent.Clone`).
+
 ## [1.0.0] - 2026-12-23
 
 ### Added

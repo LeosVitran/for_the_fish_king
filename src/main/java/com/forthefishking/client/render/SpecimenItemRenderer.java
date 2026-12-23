@@ -10,11 +10,11 @@ import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.ModelBlockRenderer;
-import net.minecraft.client.renderer.block.model.ItemTransforms;
 import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraftforge.client.model.data.ModelData;
@@ -31,7 +31,7 @@ public class SpecimenItemRenderer extends BlockEntityWithoutLevelRenderer {
     @Override
     public void renderByItem(
             ItemStack stack,
-            ItemTransforms.TransformType transformType,
+            ItemDisplayContext displayContext,
             PoseStack poseStack,
             MultiBufferSource bufferSource,
             int packedLight,
@@ -84,11 +84,12 @@ public class SpecimenItemRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack.scale(fishScale, fishScale * variant.heightScale(), 0.85f);
         itemRenderer.renderStatic(
                 sourceFish,
-                ItemTransforms.TransformType.FIXED,
+                ItemDisplayContext.FIXED,
                 fishLight,
                 OverlayTexture.NO_OVERLAY,
                 poseStack,
                 fishBuffer,
+                mc.level,
                 0
         );
         poseStack.popPose();

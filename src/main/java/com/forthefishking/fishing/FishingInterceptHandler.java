@@ -16,7 +16,7 @@ import com.forthefishking.journal.JournalStorage;
 import com.forthefishking.registry.ModSounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.advancements.CriteriaTriggers;
-import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -48,7 +48,7 @@ import java.util.OptionalDouble;
 import java.util.Random;
 
 /**
- * Core server-side fishing intercept, anti-dupe lifecycle, and journal persistence handler (1.19.2 Forge).
+ * Core server-side fishing intercept, anti-dupe lifecycle, and journal persistence handler (1.20.1 Forge).
  */
 public final class FishingInterceptHandler {
     private static final Random RANDOM = new Random();
@@ -58,7 +58,7 @@ public final class FishingInterceptHandler {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
-        if (!(player.level instanceof ServerLevel serverLevel)) {
+        if (!(player.level() instanceof ServerLevel serverLevel)) {
             return;
         }
 
@@ -254,7 +254,7 @@ public final class FishingInterceptHandler {
 
     private static ResourceLocation resolveBiomeId(ServerLevel level, ServerPlayer player) {
         Biome biome = level.getBiome(player.blockPosition()).value();
-        ResourceLocation key = level.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY).getKey(biome);
+        ResourceLocation key = level.registryAccess().registryOrThrow(Registries.BIOME).getKey(biome);
         return key != null ? key : new ResourceLocation("minecraft", "plains");
     }
 
