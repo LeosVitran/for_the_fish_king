@@ -73,7 +73,7 @@
   "hud.forthefishking.inspect.measurements": "Length %s  |  Weight %s",
   "hud.forthefishking.inspect.meta": "Angler: %s · %s · Day %s",
   "hud.forthefishking.inspect.controls": "Right-click to flip · Sneak + right-click to remove",
-  "screen.forthefishking.journal.title": "For the Fish King! Journal",
+  "screen.forthefishking.journal.title": "Fishing Journal",
   "screen.forthefishking.journal.summary": "%s Species · %s Caught · %s Fish Kings",
   "screen.forthefishking.journal.empty": "No catches recorded yet. Cast your line to start your journal!",
   "screen.forthefishking.journal.sort.longest": "Sort: Longest",

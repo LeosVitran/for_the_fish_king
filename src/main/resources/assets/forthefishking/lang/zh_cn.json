@@ -73,7 +73,7 @@
   "hud.forthefishking.inspect.measurements": "体长 %s  |  重量 %s",
   "hud.forthefishking.inspect.meta": "钓手：%s · %s · 第 %s 天",
   "hud.forthefishking.inspect.controls": "右键翻转朝向 · 潜行右键取下标本",
-  "screen.forthefishking.journal.title": "《为了鱼王！》钓鱼图鉴",
+  "screen.forthefishking.journal.title": "钓鱼图鉴",
   "screen.forthefishking.journal.summary": "已发现 %s 种 · 总钓获 %s 条 · 鱼王 %s 条",
   "screen.forthefishking.journal.empty": "还没有钓获记录，快去水边甩杆解锁图鉴吧！",
   "screen.forthefishking.journal.sort.longest": "排序：最长纪录",
