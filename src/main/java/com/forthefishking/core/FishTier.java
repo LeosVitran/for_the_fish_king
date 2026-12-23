@@ -1,16 +1,11 @@
 package com.forthefishking.core;
 
 import com.mojang.serialization.Codec;
-import io.netty.buffer.ByteBuf;
 import net.minecraft.ChatFormatting;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.util.ByIdMap;
 import net.minecraft.util.StringRepresentable;
-
-import java.util.function.IntFunction;
 
 public enum FishTier implements StringRepresentable {
     TINY("tiny", ChatFormatting.AQUA, 0x55FFFF, 0.00, 0.05),
@@ -20,10 +15,6 @@ public enum FishTier implements StringRepresentable {
     FISH_KING("fish_king", ChatFormatting.GOLD, 0xFFAA00, 0.98, 1.00);
 
     public static final Codec<FishTier> CODEC = StringRepresentable.fromEnum(FishTier::values);
-    private static final IntFunction<FishTier> BY_ID =
-            ByIdMap.continuous(FishTier::ordinal, values(), ByIdMap.OutOfBoundsStrategy.CLAMP);
-    public static final StreamCodec<ByteBuf, FishTier> STREAM_CODEC =
-            ByteBufCodecs.idMapper(BY_ID, FishTier::ordinal);
 
     private final String serializedName;
     private final ChatFormatting chatFormatting;
@@ -74,6 +65,25 @@ public enum FishTier implements StringRepresentable {
 
     public MutableComponent displayName() {
         return Component.translatable(translationKey()).withStyle(chatFormatting);
+    }
+
+    public void toNetwork(FriendlyByteBuf buf) {
+        buf.writeEnum(this);
+    }
+
+    public static FishTier fromNetwork(FriendlyByteBuf buf) {
+        return buf.readEnum(FishTier.class);
+    }
+
+    public static FishTier byName(String name) {
+        if (name != null) {
+            for (FishTier tier : values()) {
+                if (tier.serializedName.equals(name)) {
+                    return tier;
+                }
+            }
+        }
+        return COMMON;
     }
 
     public static FishTier fromPercentile(double percentile) {

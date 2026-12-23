@@ -2,15 +2,10 @@ package com.forthefishking.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
-import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.settings.KeyConflictContext;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.settings.KeyConflictContext;
 import org.lwjgl.glfw.GLFW;
 
-/**
- * Client keybindings for quick catch decisions.
- * Defaults {@link #KEEP_SPECIMEN} to {@code K} (rarely used in modpacks, fully rebindable in Controls)
- * while leaving {@link #FILLET_FISH} unbound by default to minimize key conflicts.
- */
 public final class ModKeyMappings {
     public static final String CATEGORY = "key.categories.forthefishking";
 

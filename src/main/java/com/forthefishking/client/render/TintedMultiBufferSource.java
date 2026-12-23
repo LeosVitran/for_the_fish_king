@@ -9,9 +9,8 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 
 /**
- * Universal, Sodium/Iris/GeckoLib-safe {@link MultiBufferSource} wrapper that applies
- * realistic & fantasy {@link FishVariant} coloration, pearl-white overlay blending (for Albino / Celestial),
- * subtle animated sheen (for Starlight / Celestial), and emissive lighting boost to ANY rendered fish mesh.
+ * 1.19.2 Forge {@link MultiBufferSource} wrapper applying realistic & fantasy {@link FishVariant}
+ * coloration, pearl-white overlay blending, subtle animated sheen, and emissive lighting boost.
  */
 public final class TintedMultiBufferSource implements MultiBufferSource {
     private final MultiBufferSource delegate;
@@ -50,7 +49,6 @@ public final class TintedMultiBufferSource implements MultiBufferSource {
         float b = variant.tintB();
         float white = variant.whiteOverlay();
 
-        // Subtle ethereal pulse for ultra-rare fantasy morphs
         if (variant == FishVariant.STARLIGHT) {
             float wave = 0.5f + 0.5f * Mth.sin(animTimeTicks * 0.07f);
             r = Mth.lerp(wave, 0.72f, 0.96f);
@@ -93,50 +91,68 @@ public final class TintedMultiBufferSource implements MultiBufferSource {
         }
 
         @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
-            inner.addVertex(x, y, z);
+        public VertexConsumer vertex(double x, double y, double z) {
+            inner.vertex(x, y, z);
             return this;
         }
 
         @Override
-        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+        public VertexConsumer color(int red, int green, int blue, int alpha) {
             int nr = Mth.clamp(Math.round(red * mulR), 0, 255);
             int ng = Mth.clamp(Math.round(green * mulG), 0, 255);
             int nb = Mth.clamp(Math.round(blue * mulB), 0, 255);
-            inner.setColor(nr, ng, nb, alpha);
+            inner.color(nr, ng, nb, alpha);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv(float u, float v) {
-            inner.setUv(u, v);
+        public VertexConsumer uv(float u, float v) {
+            inner.uv(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv1(int u, int v) {
+        public VertexConsumer overlayCoords(int u, int v) {
             if (overrideOverlay) {
-                inner.setUv1(overlayU, overlayV);
+                inner.overlayCoords(overlayU, overlayV);
             } else {
-                inner.setUv1(u, v);
+                inner.overlayCoords(u, v);
             }
             return this;
         }
 
         @Override
-        public VertexConsumer setUv2(int u, int v) {
+        public VertexConsumer uv2(int u, int v) {
             if (emissiveBoost) {
-                inner.setUv2(240, 240);
+                inner.uv2(240, 240);
             } else {
-                inner.setUv2(u, v);
+                inner.uv2(u, v);
             }
             return this;
         }
 
         @Override
-        public VertexConsumer setNormal(float normalX, float normalY, float normalZ) {
-            inner.setNormal(normalX, normalY, normalZ);
+        public VertexConsumer normal(float x, float y, float z) {
+            inner.normal(x, y, z);
             return this;
+        }
+
+        @Override
+        public void endVertex() {
+            inner.endVertex();
+        }
+
+        @Override
+        public void defaultColor(int red, int green, int blue, int alpha) {
+            int nr = Mth.clamp(Math.round(red * mulR), 0, 255);
+            int ng = Mth.clamp(Math.round(green * mulG), 0, 255);
+            int nb = Mth.clamp(Math.round(blue * mulB), 0, 255);
+            inner.defaultColor(nr, ng, nb, alpha);
+        }
+
+        @Override
+        public void unsetDefaultColor() {
+            inner.unsetDefaultColor();
         }
     }
 }

@@ -12,13 +12,12 @@ import com.forthefishking.data.ModTags;
 import com.forthefishking.item.FishSpecimenItem;
 import com.forthefishking.item.TrophyBaitItem;
 import com.forthefishking.journal.FishingJournalData;
-import com.forthefishking.registry.ModAttachments;
+import com.forthefishking.journal.JournalStorage;
 import com.forthefishking.registry.ModSounds;
 import net.minecraft.ChatFormatting;
 import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.core.Registry;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -31,15 +30,16 @@ import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.item.FishingRodItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.biome.Biome;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.event.entity.player.ItemFishedEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-import net.neoforged.neoforge.event.server.ServerStoppingEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.player.ItemFishedEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,8 +48,7 @@ import java.util.OptionalDouble;
 import java.util.Random;
 
 /**
- * Core server-side fishing intercept and lifecycle handler.
- * Runs at {@link EventPriority#LOW} so fishing minigame mods (such as Stardew Fishing) can run first.
+ * Core server-side fishing intercept, anti-dupe lifecycle, and journal persistence handler (1.19.2 Forge).
  */
 public final class FishingInterceptHandler {
     private static final Random RANDOM = new Random();
@@ -59,7 +58,7 @@ public final class FishingInterceptHandler {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
-        if (!(player.level() instanceof ServerLevel serverLevel)) {
+        if (!(player.level instanceof ServerLevel serverLevel)) {
             return;
         }
 
@@ -88,7 +87,6 @@ public final class FishingInterceptHandler {
             return;
         }
 
-        // Cancel vanilla item spawning to prevent duplication, then preserve all vanilla fishing side effects
         event.setCanceled(true);
 
         ItemStack rodStack = findFishingRodInHands(player);
@@ -97,13 +95,11 @@ public final class FishingInterceptHandler {
         }
         player.awardStat(Stats.FISH_CAUGHT, 1);
 
-        // Spawn vanilla XP orb
         serverLevel.addFreshEntity(new ExperienceOrb(
                 serverLevel, player.getX(), player.getY() + 0.5, player.getZ() + 0.5,
                 serverLevel.random.nextInt(6) + 1
         ));
 
-        // Spawn any non-fish bonus drops as normal
         if (hook != null) {
             for (ItemStack extra : passthroughDrops) {
                 spawnFishedItemEntity(serverLevel, hook, player, extra);
@@ -119,10 +115,9 @@ public final class FishingInterceptHandler {
 
         SpecimenData specimenData = buildSpecimenData(serverLevel, player, interceptedFish, preRolledPercentile, baitBonus);
 
-        // Record in persistent Fishing Journal (auto-synced to client via NeoForge AttachmentType)
-        FishingJournalData currentJournal = player.getData(ModAttachments.FISHING_JOURNAL.get());
+        FishingJournalData currentJournal = JournalStorage.getServerJournal(player);
         FishingJournalData.RecordOutcome outcome = currentJournal.recordCatch(specimenData);
-        player.setData(ModAttachments.FISHING_JOURNAL.get(), outcome.updated());
+        JournalStorage.setServerJournal(player, outcome.updated());
 
         if (outcome.isNotableDiscovery()) {
             specimenData = specimenData.withPersonalRecord(true);
@@ -135,8 +130,29 @@ public final class FishingInterceptHandler {
     }
 
     @SubscribeEvent
-    public void onServerTick(ServerTickEvent.Post event) {
-        PendingCatchManager.INSTANCE.tick(event.getServer());
+    public void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) {
+            PendingCatchManager.INSTANCE.tick(event.getServer());
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            JournalStorage.syncToClient(player);
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            JournalStorage.syncToClient(player);
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerClone(PlayerEvent.Clone event) {
+        JournalStorage.copyOnClone(event.getOriginal(), event.getEntity());
     }
 
     @SubscribeEvent
@@ -158,7 +174,6 @@ public final class FishingInterceptHandler {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
-        // Recasting the fishing rod settles any prior pending catch automatically
         if (event.getItemStack().getItem() instanceof FishingRodItem && player.fishing == null) {
             PendingCatchManager.INSTANCE.settleFallback(player, false);
         }
@@ -166,7 +181,7 @@ public final class FishingInterceptHandler {
 
     @SubscribeEvent
     public void onEntityLeaveLevel(EntityLeaveLevelEvent event) {
-        if (!event.getLevel().isClientSide() && event.getEntity() instanceof FishingHook hook) {
+        if (!event.getLevel().isClientSide && event.getEntity() instanceof FishingHook hook) {
             BiteHintTracker.INSTANCE.clearForHook(hook.getId());
         }
     }
@@ -196,7 +211,10 @@ public final class FishingInterceptHandler {
             OptionalDouble preRolledPercentile,
             double baitLuckBonus
     ) {
-        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(rawFish.getItem());
+        ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(rawFish.getItem());
+        if (itemId == null) {
+            itemId = new ResourceLocation("minecraft", "cod");
+        }
         FishSpec spec = FishSpecManager.INSTANCE.resolve(rawFish);
 
         double totalLuck = Math.max(0.0, player.getLuck() + baitLuckBonus);
@@ -236,8 +254,8 @@ public final class FishingInterceptHandler {
 
     private static ResourceLocation resolveBiomeId(ServerLevel level, ServerPlayer player) {
         Biome biome = level.getBiome(player.blockPosition()).value();
-        ResourceLocation key = level.registryAccess().registryOrThrow(Registries.BIOME).getKey(biome);
-        return key != null ? key : ResourceLocation.withDefaultNamespace("plains");
+        ResourceLocation key = level.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY).getKey(biome);
+        return key != null ? key : new ResourceLocation("minecraft", "plains");
     }
 
     private static void triggerCatchCelebration(
@@ -283,7 +301,6 @@ public final class FishingInterceptHandler {
                     .withStyle(ChatFormatting.AQUA));
         }
 
-        // Dedicated celebration for ultra-rare fantasy morphs & realistic morph discoveries
         FishVariant variant = data.variant();
         if (variant.isFantasy()) {
             if (!data.tier().isFishKing()) {

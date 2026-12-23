@@ -6,10 +6,10 @@ import com.forthefishking.core.FishTier;
 import com.forthefishking.core.SpecimenData;
 import com.forthefishking.data.FishSpec;
 import com.forthefishking.fishing.CatchDecision;
+import com.forthefishking.journal.FishingJournalData;
 import io.netty.buffer.Unpooled;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.network.connection.ConnectionType;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -22,9 +22,9 @@ class NetworkAndDecisionPolicyTest {
 
     private static SpecimenData makeData(FishTier tier, boolean personalRecord) {
         return new SpecimenData(
-                ResourceLocation.withDefaultNamespace("cod"),
+                new ResourceLocation("minecraft", "cod"),
                 85.5f, 6500.0f, tier, "LeosVitran", 12L,
-                ResourceLocation.withDefaultNamespace("ocean"), personalRecord
+                new ResourceLocation("minecraft", "ocean"), personalRecord
         );
     }
 
@@ -62,34 +62,32 @@ class NetworkAndDecisionPolicyTest {
     }
 
     @Test
-    void allPayloadStreamCodecsRoundTripCleanly() {
-        RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), null, ConnectionType.NEOFORGE);
+    void allPacketsRoundTripCleanly() {
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
 
-        // 1. S2CSyncFishSpecsPayload
         FishSpec codSpec = new FishSpec(25f, 60f, 150f, 0.0105,
-                Optional.of(ResourceLocation.fromNamespaceAndPath("forthefishking", "specimen/cod")), 60f);
-        S2CSyncFishSpecsPayload syncIn = new S2CSyncFishSpecsPayload(Map.of(ResourceLocation.withDefaultNamespace("cod"), codSpec));
-        S2CSyncFishSpecsPayload.STREAM_CODEC.encode(buf, syncIn);
-        S2CSyncFishSpecsPayload syncOut = S2CSyncFishSpecsPayload.STREAM_CODEC.decode(buf);
-        assertEquals(syncIn, syncOut);
+                Optional.of(new ResourceLocation("forthefishking", "specimen/cod")), 60f);
+        S2CSyncFishSpecsPacket syncIn = new S2CSyncFishSpecsPacket(Map.of(new ResourceLocation("minecraft", "cod"), codSpec));
+        syncIn.encode(buf);
+        assertEquals(syncIn, S2CSyncFishSpecsPacket.decode(buf));
 
-        // 2. S2CPendingCatchPayload
-        S2CPendingCatchPayload pendingIn = new S2CPendingCatchPayload(UUID.randomUUID(), makeData(FishTier.FISH_KING, true), 160);
-        S2CPendingCatchPayload.STREAM_CODEC.encode(buf, pendingIn);
-        S2CPendingCatchPayload pendingOut = S2CPendingCatchPayload.STREAM_CODEC.decode(buf);
-        assertEquals(pendingIn, pendingOut);
+        S2CPendingCatchPacket pendingIn = new S2CPendingCatchPacket(UUID.randomUUID(), makeData(FishTier.FISH_KING, true), 160);
+        pendingIn.encode(buf);
+        assertEquals(pendingIn, S2CPendingCatchPacket.decode(buf));
 
-        // 3. C2SCatchDecisionPayload
-        C2SCatchDecisionPayload decisionIn = new C2SCatchDecisionPayload(pendingIn.catchId(), CatchDecision.KEEP_SPECIMEN);
-        C2SCatchDecisionPayload.STREAM_CODEC.encode(buf, decisionIn);
-        C2SCatchDecisionPayload decisionOut = C2SCatchDecisionPayload.STREAM_CODEC.decode(buf);
-        assertEquals(decisionIn, decisionOut);
+        C2SCatchDecisionPacket decisionIn = new C2SCatchDecisionPacket(pendingIn.catchId(), CatchDecision.KEEP_SPECIMEN);
+        decisionIn.encode(buf);
+        assertEquals(decisionIn, C2SCatchDecisionPacket.decode(buf));
 
-        // 4. S2CBiteHintPayload
-        S2CBiteHintPayload biteIn = new S2CBiteHintPayload(42, FishTier.GIANT);
-        S2CBiteHintPayload.STREAM_CODEC.encode(buf, biteIn);
-        S2CBiteHintPayload biteOut = S2CBiteHintPayload.STREAM_CODEC.decode(buf);
-        assertEquals(biteIn, biteOut);
+        S2CBiteHintPacket biteIn = new S2CBiteHintPacket(42, FishTier.GIANT);
+        biteIn.encode(buf);
+        assertEquals(biteIn, S2CBiteHintPacket.decode(buf));
+
+        S2CSyncJournalPacket journalIn = new S2CSyncJournalPacket(
+                FishingJournalData.empty().recordCatch(makeData(FishTier.FISH_KING, true)).updated()
+        );
+        journalIn.encode(buf);
+        assertEquals(journalIn, S2CSyncJournalPacket.decode(buf));
 
         assertEquals(0, buf.readableBytes());
         buf.release();

@@ -1,0 +1,25 @@
+{
+    "type":  "minecraft:crafting_shaped",
+    "pattern":  [
+                    "PDP",
+                    "SIS"
+                ],
+    "key":  {
+                "P":  {
+                          "item":  "minecraft:birch_planks"
+                      },
+                "D":  {
+                          "item":  "minecraft:pink_dye"
+                      },
+                "S":  {
+                          "item":  "minecraft:stick"
+                      },
+                "I":  {
+                          "item":  "minecraft:iron_nugget"
+                      }
+            },
+    "result":  {
+                   "item":  "forthefishking:cherry_specimen_mount",
+                   "count":  1
+               }
+}

@@ -9,13 +9,10 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-/**
- * Portable Fishing Journal book displaying discovered fish species, catch counts,
- * Fish King counts, and separate Longest / Heaviest personal records.
- */
 public class FishingJournalItem extends Item {
     private static volatile Runnable clientOpenJournalCallback = () -> {};
 
@@ -30,14 +27,14 @@ public class FishingJournalItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (level.isClientSide()) {
+        if (level.isClientSide) {
             clientOpenJournalCallback.run();
         }
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("tooltip.forthefishking.journal.usage")
                 .withStyle(ChatFormatting.GRAY));
     }

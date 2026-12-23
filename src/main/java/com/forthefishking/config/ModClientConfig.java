@@ -1,14 +1,14 @@
 package com.forthefishking.config;
 
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 public final class ModClientConfig {
-    public static final ModConfigSpec SPEC;
+    public static final ForgeConfigSpec SPEC;
 
-    public static final ModConfigSpec.EnumValue<CatchDecisionMode> CATCH_DECISION_MODE;
-    public static final ModConfigSpec.BooleanValue ENABLE_INSPECT_HUD;
-    public static final ModConfigSpec.BooleanValue HIDE_INSPECT_HUD_WHEN_JADE_PRESENT;
-    public static final ModConfigSpec.IntValue ENTITY_TROPHY_LOD_DISTANCE;
+    public static final ForgeConfigSpec.EnumValue<CatchDecisionMode> CATCH_DECISION_MODE;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_INSPECT_HUD;
+    public static final ForgeConfigSpec.BooleanValue HIDE_INSPECT_HUD_WHEN_JADE_PRESENT;
+    public static final ForgeConfigSpec.IntValue ENTITY_TROPHY_LOD_DISTANCE;
 
     public enum CatchDecisionMode {
         SMART_PROMPT,
@@ -17,7 +17,7 @@ public final class ModClientConfig {
     }
 
     static {
-        ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
+        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
 
         builder.push("catchDecision");
         CATCH_DECISION_MODE = builder
@@ -36,7 +36,7 @@ public final class ModClientConfig {
 
         builder.push("rendering");
         ENTITY_TROPHY_LOD_DISTANCE = builder
-                .comment("Max distance (in blocks) for rendering live 3D entity/GeckoLib trophy meshes; mounts beyond this distance gracefully fall back to lightweight baked 3D models to keep 50+ specimen walls silky smooth.")
+                .comment("Max distance (in blocks) for rendering live 3D entity/GeckoLib trophy meshes; mounts beyond this distance gracefully fall back to lightweight baked 3D models.")
                 .defineInRange("entityTrophyLodDistance", 32, 8, 96);
         builder.pop();
 

@@ -2,11 +2,12 @@ package com.forthefishking.core;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.Locale;
+import java.util.Optional;
 
 public record SpecimenData(
         ResourceLocation sourceItem,
@@ -19,11 +20,8 @@ public record SpecimenData(
         boolean isPersonalRecord,
         FishVariant variant
 ) {
-    private static final ResourceLocation DEFAULT_BIOME = ResourceLocation.withDefaultNamespace("plains");
+    private static final ResourceLocation DEFAULT_BIOME = new ResourceLocation("minecraft", "plains");
 
-    /**
-     * Backwards-compatible constructor defaulting {@link #variant} to {@link FishVariant#NORMAL}.
-     */
     public SpecimenData(
             ResourceLocation sourceItem,
             float lengthCm,
@@ -48,31 +46,6 @@ public record SpecimenData(
             Codec.BOOL.optionalFieldOf("is_personal_record", false).forGetter(SpecimenData::isPersonalRecord),
             FishVariant.CODEC.optionalFieldOf("variant", FishVariant.NORMAL).forGetter(SpecimenData::variant)
     ).apply(instance, SpecimenData::new));
-
-    public static final StreamCodec<RegistryFriendlyByteBuf, SpecimenData> STREAM_CODEC = StreamCodec.of(
-            (buf, data) -> {
-                buf.writeResourceLocation(data.sourceItem);
-                buf.writeFloat(data.lengthCm);
-                buf.writeFloat(data.weightGrams);
-                FishTier.STREAM_CODEC.encode(buf, data.tier);
-                buf.writeUtf(data.catcherName, 64);
-                buf.writeVarLong(data.caughtGameDay);
-                buf.writeResourceLocation(data.biomeId);
-                buf.writeBoolean(data.isPersonalRecord);
-                FishVariant.STREAM_CODEC.encode(buf, data.variant);
-            },
-            buf -> new SpecimenData(
-                    buf.readResourceLocation(),
-                    buf.readFloat(),
-                    buf.readFloat(),
-                    FishTier.STREAM_CODEC.decode(buf),
-                    buf.readUtf(64),
-                    buf.readVarLong(),
-                    buf.readResourceLocation(),
-                    buf.readBoolean(),
-                    FishVariant.STREAM_CODEC.decode(buf)
-            )
-    );
 
     public SpecimenData {
         if (lengthCm < 0.1f) {
@@ -101,6 +74,65 @@ public record SpecimenData(
 
     public SpecimenData withVariant(FishVariant newVariant) {
         return new SpecimenData(sourceItem, lengthCm, weightGrams, tier, catcherName, caughtGameDay, biomeId, isPersonalRecord, newVariant);
+    }
+
+    public CompoundTag toTag() {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("source_item", sourceItem.toString());
+        tag.putFloat("length_cm", lengthCm);
+        tag.putFloat("weight_grams", weightGrams);
+        tag.putString("tier", tier.getSerializedName());
+        tag.putString("catcher_name", catcherName);
+        tag.putLong("caught_game_day", caughtGameDay);
+        tag.putString("biome_id", biomeId.toString());
+        tag.putBoolean("is_personal_record", isPersonalRecord);
+        tag.putString("variant", variant.getSerializedName());
+        return tag;
+    }
+
+    public static Optional<SpecimenData> fromTag(CompoundTag tag) {
+        if (tag == null || !tag.contains("source_item")) {
+            return Optional.empty();
+        }
+        ResourceLocation item = ResourceLocation.tryParse(tag.getString("source_item"));
+        if (item == null) {
+            return Optional.empty();
+        }
+        float len = tag.getFloat("length_cm");
+        float weight = tag.getFloat("weight_grams");
+        FishTier tier = FishTier.byName(tag.getString("tier"));
+        String catcher = tag.getString("catcher_name");
+        long day = tag.getLong("caught_game_day");
+        ResourceLocation biome = ResourceLocation.tryParse(tag.getString("biome_id"));
+        boolean personalRecord = tag.getBoolean("is_personal_record");
+        FishVariant variant = tag.contains("variant") ? FishVariant.byName(tag.getString("variant")) : FishVariant.NORMAL;
+        return Optional.of(new SpecimenData(item, len, weight, tier, catcher, day, biome != null ? biome : DEFAULT_BIOME, personalRecord, variant));
+    }
+
+    public void toNetwork(FriendlyByteBuf buf) {
+        buf.writeResourceLocation(sourceItem);
+        buf.writeFloat(lengthCm);
+        buf.writeFloat(weightGrams);
+        tier.toNetwork(buf);
+        buf.writeUtf(catcherName, 64);
+        buf.writeVarLong(caughtGameDay);
+        buf.writeResourceLocation(biomeId);
+        buf.writeBoolean(isPersonalRecord);
+        variant.toNetwork(buf);
+    }
+
+    public static SpecimenData fromNetwork(FriendlyByteBuf buf) {
+        return new SpecimenData(
+                buf.readResourceLocation(),
+                buf.readFloat(),
+                buf.readFloat(),
+                FishTier.fromNetwork(buf),
+                buf.readUtf(64),
+                buf.readVarLong(),
+                buf.readResourceLocation(),
+                buf.readBoolean(),
+                FishVariant.fromNetwork(buf)
+        );
     }
 
     public String formattedLength() {

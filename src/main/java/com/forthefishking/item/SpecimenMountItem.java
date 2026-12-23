@@ -14,12 +14,10 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gameevent.GameEvent;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-/**
- * Wall-mountable wooden/stone/gilded plaque item for displaying 3D scaled fish specimens.
- */
 public class SpecimenMountItem extends Item {
     private final MountMaterial material;
 
@@ -58,7 +56,7 @@ public class SpecimenMountItem extends Item {
     protected boolean canPlaceAt(Level level, BlockPos pos, Direction facing) {
         BlockPos supportPos = pos.relative(facing.getOpposite());
         return level.getBlockState(supportPos).isFaceSturdy(level, supportPos, facing)
-                && level.getBlockState(pos).canBeReplaced();
+                && level.getBlockState(pos).getMaterial().isReplaceable();
     }
 
     protected InteractionResult placeMountEntity(Level level, BlockPos pos, Direction facing, Player player, ItemStack stack) {
@@ -67,7 +65,7 @@ public class SpecimenMountItem extends Item {
             return InteractionResult.FAIL;
         }
 
-        if (!level.isClientSide()) {
+        if (!level.isClientSide) {
             mount.playPlacementSound();
             level.gameEvent(player, GameEvent.ENTITY_PLACE, mount.position());
             level.addFreshEntity(mount);
@@ -75,11 +73,11 @@ public class SpecimenMountItem extends Item {
                 stack.shrink(1);
             }
         }
-        return InteractionResult.sidedSuccess(level.isClientSide());
+        return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("tooltip.forthefishking.mount.usage")
                 .withStyle(ChatFormatting.GRAY));
     }

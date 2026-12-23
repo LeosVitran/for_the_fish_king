@@ -3,55 +3,74 @@ package com.forthefishking.item;
 import com.forthefishking.core.FishTier;
 import com.forthefishking.core.FishVariant;
 import com.forthefishking.core.SpecimenData;
-import com.forthefishking.registry.ModDataComponents;
 import com.forthefishking.registry.ModItems;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.Level;
+import net.minecraftforge.client.extensions.common.IClientItemExtensions;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
-/**
- * Single universal fish specimen item ({@code forthefishking:fish_specimen}).
- * Always unstackable (max stack 1), strictly excluded from food/fish tags to prevent accidental eating or cooking.
- */
 public class FishSpecimenItem extends Item {
+    public static final String TAG_SPECIMEN_DATA = "SpecimenData";
+
+    private static volatile Supplier<IClientItemExtensions> clientExtensionsSupplier = () -> IClientItemExtensions.DEFAULT;
 
     public FishSpecimenItem(Properties properties) {
         super(properties.stacksTo(1));
     }
 
+    public static void setClientExtensionsSupplier(Supplier<IClientItemExtensions> supplier) {
+        clientExtensionsSupplier = supplier != null ? supplier : () -> IClientItemExtensions.DEFAULT;
+    }
+
+    @Override
+    public void initializeClient(Consumer<IClientItemExtensions> consumer) {
+        consumer.accept(clientExtensionsSupplier.get());
+    }
+
     public static ItemStack createStack(SpecimenData data) {
         ItemStack stack = new ItemStack(ModItems.FISH_SPECIMEN.get());
-        stack.set(ModDataComponents.SPECIMEN_DATA.get(), data);
+        stack.getOrCreateTag().put(TAG_SPECIMEN_DATA, data.toTag());
         return stack;
     }
 
     public static Optional<SpecimenData> getSpecimenData(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
+        if (stack == null || stack.isEmpty() || !stack.hasTag()) {
             return Optional.empty();
         }
-        return Optional.ofNullable(stack.get(ModDataComponents.SPECIMEN_DATA.get()));
+        CompoundTag tag = stack.getTag();
+        if (tag == null || !tag.contains(TAG_SPECIMEN_DATA, Tag.TAG_COMPOUND)) {
+            return Optional.empty();
+        }
+        return SpecimenData.fromTag(tag.getCompound(TAG_SPECIMEN_DATA));
     }
 
     public static ItemStack getSourceItemStack(ItemStack specimenStack) {
         return getSpecimenData(specimenStack)
                 .map(SpecimenData::sourceItem)
-                .flatMap(BuiltInRegistries.ITEM::getOptional)
+                .map(net.minecraftforge.registries.ForgeRegistries.ITEMS::getValue)
                 .map(ItemStack::new)
                 .orElse(ItemStack.EMPTY);
     }
 
     public static Component resolveFishDisplayName(ResourceLocation sourceItemId) {
-        return BuiltInRegistries.ITEM.getOptional(sourceItemId)
-                .map(item -> item.getName(new ItemStack(item)))
-                .orElseGet(() -> Component.literal(sourceItemId.getPath()));
+        Item item = sourceItemId != null ? net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(sourceItemId) : null;
+        if (item != null && item != net.minecraft.world.item.Items.AIR) {
+            return item.getName(new ItemStack(item));
+        }
+        return Component.literal(sourceItemId != null ? sourceItemId.getPath() : "fish");
     }
 
     @Override
@@ -87,7 +106,7 @@ public class FishSpecimenItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         Optional<SpecimenData> dataOpt = getSpecimenData(stack);
         if (dataOpt.isEmpty()) {
             tooltip.add(Component.translatable("tooltip.forthefishking.specimen.empty")

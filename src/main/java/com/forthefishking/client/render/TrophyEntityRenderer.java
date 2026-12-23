@@ -7,19 +7,19 @@ import com.forthefishking.data.FishSpec;
 import com.forthefishking.mixin.EntityTrophyAccessor;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
+import com.mojang.math.Vector3f;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
@@ -27,15 +27,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Universal 3D Living-Entity Trophy Renderer.
- * <p>
- * Instantiates and caches a lightweight frozen client-side dummy {@link Entity} for any vanilla or modded
- * fish (including GeckoLib rigs such as BetterVannilaFishes, Hybrid Aquatic, Nether Depths Upgrade,
- * Aquamirae, Naturalist, Tide, etc.), probes its true 3D rendered mesh bounds once per species,
- * normalizes its visual nose-to-tail length to the unified metric scale ({@code 100 cm = 1.0 block}),
- * and renders it dead-centered in side-profile mounted flush against the wall plaque.
- */
 public final class TrophyEntityRenderer {
     private static final Map<ResourceLocation, Entity> ENTITY_CACHE = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, MeasuredBounds> BOUNDS_CACHE = new ConcurrentHashMap<>();
@@ -44,9 +35,6 @@ public final class TrophyEntityRenderer {
 
     private TrophyEntityRenderer() {}
 
-    /**
-     * Exact entity-space visual bounding box measured from actual rendered vertices.
-     */
     public record MeasuredBounds(
             float minX, float maxX,
             float minY, float maxY,
@@ -76,16 +64,10 @@ public final class TrophyEntityRenderer {
             return (minZ + maxZ) * 0.5f;
         }
 
-        /**
-         * Visual nose-to-tail length along the fish's horizontal major axis.
-         */
         public float noseToTailLength() {
             return Math.max(0.12f, Math.max(spanZ(), spanX()));
         }
 
-        /**
-         * Half thickness perpendicular to the wall once the fish is turned into side profile.
-         */
         public float lateralHalfThickness() {
             float thickness = spanZ() >= spanX() ? spanX() : spanZ();
             return Math.max(0.05f, thickness * 0.5f);
@@ -107,10 +89,6 @@ public final class TrophyEntityRenderer {
         }
     }
 
-    /**
-     * Rendered footprint in plaque-local space (+Z outward from wall, +Y upward from plaque center),
-     * used to position dynamic crown ornaments cleanly above even giant Fish Kings.
-     */
     public record RenderedFishExtent(
             float halfHeightBlocks,
             float frontZBlocks,
@@ -124,11 +102,6 @@ public final class TrophyEntityRenderer {
         cachedLevel = null;
     }
 
-    /**
-     * Attempts to render the fish specimen using its real 3D living entity model.
-     *
-     * @return rendered extent if drawn via 3D entity; {@code null} to fall through to Level 2/3/4
-     */
     @Nullable
     public static RenderedFishExtent tryRender(
             Level level,
@@ -150,7 +123,7 @@ public final class TrophyEntityRenderer {
         }
 
         EntityType<?> entityType = entityTypeOpt.get();
-        ResourceLocation entityId = BuiltInRegistries.ENTITY_TYPE.getKey(entityType);
+        ResourceLocation entityId = ForgeRegistries.ENTITY_TYPES.getKey(entityType);
         if (entityId == null || FAILED_ENTITIES.contains(entityId)) {
             return null;
         }
@@ -179,22 +152,17 @@ public final class TrophyEntityRenderer {
             float scaleY = finalScale * variant.heightScale();
             float scaleThick = finalScale * variant.thicknessScale();
 
-            // Position fish side-flank flush in front of the plaque bed (z = 0.156) using measured thickness
             float halfThickness = Mth.clamp(bounds.lateralHalfThickness() * scaleThick, 0.04f, 0.45f);
             float fishCenterZ = 0.160f + halfThickness + spec.zOffset();
             poseStack.translate(0.0, spec.yOffset(), fishCenterZ);
 
-            // Align entity's forward (+Z) axis parallel to the wall so its full side profile faces outward (+Z)
             float baseSideYaw = flipped ? 90.0f : -90.0f;
-            poseStack.mulPose(Axis.YP.rotationDegrees(baseSideYaw + spec.yawOffset()));
+            poseStack.mulPose(Vector3f.YP.rotationDegrees(baseSideYaw + spec.yawOffset()));
             if (spec.pitchOffset() != 0.0f) {
-                poseStack.mulPose(Axis.XP.rotationDegrees(spec.pitchOffset()));
+                poseStack.mulPose(Vector3f.XP.rotationDegrees(spec.pitchOffset()));
             }
 
-            // Preserve exact metric nose-to-tail length along Z while applying subtle Plump/Slender body morphs on X/Y
             poseStack.scale(scaleThick, scaleY, finalScale);
-
-            // Shift by exact measured visual center so even off-pivot modded fish center dead-on the plaque
             poseStack.translate(-bounds.centerX(), -bounds.centerY(), -bounds.centerZ());
 
             MultiBufferSource variantBuffer = TintedMultiBufferSource.wrapIfNeeded(bufferSource, variant, animTimeTicks);
@@ -227,10 +195,6 @@ public final class TrophyEntityRenderer {
         return BOUNDS_CACHE.computeIfAbsent(entityId, id -> probeVisualBounds(dummy, dispatcher));
     }
 
-    /**
-     * Runs a single zero-GPU dry render into a lightweight vertex-bounds collector to measure the entity's
-     * true 3D visual nose-to-tail length, height, thickness, and center — works identically for Vanilla and GeckoLib.
-     */
     private static MeasuredBounds probeVisualBounds(Entity dummy, EntityRenderDispatcher dispatcher) {
         MeasuredBounds fallback = MeasuredBounds.fromHitbox(dummy.getBbWidth(), dummy.getBbHeight());
         try {
@@ -279,11 +243,6 @@ public final class TrophyEntityRenderer {
         }
     }
 
-    /**
-     * Pure unified metric scale normalization (unit-testable):
-     * guarantees that ANY two fish of the same caught length (e.g. 100 cm) render at the exact same
-     * physical nose-to-tail length on the wall ({@code 100 cm = 1.0 block}), regardless of species or native model size.
-     */
     public static float computeNormalizedScale(float actualLengthCm, float visualModelLengthBlocks, float multiplier) {
         float safeModelLength = Math.max(0.12f, visualModelLengthBlocks);
         float safeMult = (multiplier > 0.05f && Float.isFinite(multiplier)) ? multiplier : 1.0f;
@@ -291,17 +250,11 @@ public final class TrophyEntityRenderer {
         return Mth.clamp(targetBlocks / safeModelLength, 0.08f, 6.0f);
     }
 
-    /**
-     * Compatibility helper for hitbox-based scale tests.
-     */
     public static float computeEntityScale(SpecimenData data, FishSpec spec, float bbWidth, float bbHeight) {
         float entitySpan = Math.max(0.22f, Math.max(bbWidth, bbHeight));
         return computeNormalizedScale(data.lengthCm(), entitySpan, spec.renderScaleMultiplier());
     }
 
-    /**
-     * Lightweight {@link MultiBufferSource} that records vertex coordinates without uploading to the GPU.
-     */
     private static final class BoundsMeasuringBufferSource implements MultiBufferSource {
         private final MeasuringVertexConsumer consumer = new MeasuringVertexConsumer();
 
@@ -326,7 +279,10 @@ public final class TrophyEntityRenderer {
         private int count = 0;
 
         @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
+        public VertexConsumer vertex(double dx, double dy, double dz) {
+            float x = (float) dx;
+            float y = (float) dy;
+            float z = (float) dz;
             if (Float.isFinite(x) && Float.isFinite(y) && Float.isFinite(z)) {
                 if (x < minX) minX = x;
                 if (x > maxX) maxX = x;
@@ -340,28 +296,40 @@ public final class TrophyEntityRenderer {
         }
 
         @Override
-        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+        public VertexConsumer color(int red, int green, int blue, int alpha) {
             return this;
         }
 
         @Override
-        public VertexConsumer setUv(float u, float v) {
+        public VertexConsumer uv(float u, float v) {
             return this;
         }
 
         @Override
-        public VertexConsumer setUv1(int u, int v) {
+        public VertexConsumer overlayCoords(int u, int v) {
             return this;
         }
 
         @Override
-        public VertexConsumer setUv2(int u, int v) {
+        public VertexConsumer uv2(int u, int v) {
             return this;
         }
 
         @Override
-        public VertexConsumer setNormal(float normalX, float normalY, float normalZ) {
+        public VertexConsumer normal(float x, float y, float z) {
             return this;
+        }
+
+        @Override
+        public void endVertex() {
+        }
+
+        @Override
+        public void defaultColor(int red, int green, int blue, int alpha) {
+        }
+
+        @Override
+        public void unsetDefaultColor() {
         }
 
         @Nullable

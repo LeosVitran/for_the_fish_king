@@ -11,7 +11,6 @@ import com.forthefishking.entity.SpecimenMountBounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
 
@@ -28,9 +27,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * Phase 4 stress & multiplayer anti-duplication audit suite.
- */
 class Phase4StressAndSecurityTest {
 
     @Test
@@ -44,17 +40,16 @@ class Phase4StressAndSecurityTest {
                 UUID playerId = UUID.randomUUID();
                 UUID catchId = UUID.randomUUID();
                 SpecimenData data = new SpecimenData(
-                        ResourceLocation.withDefaultNamespace("cod"),
+                        new ResourceLocation("minecraft", "cod"),
                         120.0f, 18500.0f, FishTier.FISH_KING, "Angler" + p, 1L,
-                        ResourceLocation.withDefaultNamespace("ocean"), true, FishVariant.STARLIGHT
+                        new ResourceLocation("minecraft", "ocean"), true, FishVariant.STARLIGHT
                 );
-                manager.putPending(new PendingCatch(catchId, playerId, ItemStack.EMPTY, data, 100L, 260L, 160));
+                manager.putPending(new PendingCatch(catchId, playerId, null, data, 100L, 260L, 160));
 
                 AtomicInteger deliveries = new AtomicInteger(0);
                 CountDownLatch startGate = new CountDownLatch(1);
                 List<Callable<Void>> racers = new ArrayList<>();
 
-                // 6 racing duplicate decision packets + 2 racing server expiration sweeps
                 for (int i = 0; i < 6; i++) {
                     racers.add(() -> {
                         startGate.await();
@@ -86,8 +81,7 @@ class Phase4StressAndSecurityTest {
                     f.get();
                 }
 
-                assertEquals(1, deliveries.get(),
-                        "Exactly 1 delivery must occur under concurrent replay + expiration for player " + p);
+                assertEquals(1, deliveries.get());
                 assertFalse(manager.hasPending(playerId));
             }
             assertEquals(0, manager.activePendingCount());
@@ -129,8 +123,7 @@ class Phase4StressAndSecurityTest {
         long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
 
         assertTrue(checksum > 0.0);
-        // 60,000 mount evaluations should complete well under 500 ms on any modern CPU
-        assertTrue(elapsedMs < 500, "60-mount 1000-frame benchmark took too long: " + elapsedMs + " ms");
+        assertTrue(elapsedMs < 500);
     }
 
     @Test

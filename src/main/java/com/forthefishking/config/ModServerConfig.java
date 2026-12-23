@@ -1,14 +1,14 @@
 package com.forthefishking.config;
 
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 public final class ModServerConfig {
-    public static final ModConfigSpec SPEC;
+    public static final ForgeConfigSpec SPEC;
 
-    public static final ModConfigSpec.IntValue PENDING_CATCH_TIMEOUT_SECONDS;
-    public static final ModConfigSpec.BooleanValue ENABLE_BITE_HINT;
-    public static final ModConfigSpec.BooleanValue BROADCAST_FISH_KING;
-    public static final ModConfigSpec.EnumValue<ThirdPartySizePolicy> THIRD_PARTY_SIZE_POLICY;
+    public static final ForgeConfigSpec.IntValue PENDING_CATCH_TIMEOUT_SECONDS;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_BITE_HINT;
+    public static final ForgeConfigSpec.BooleanValue BROADCAST_FISH_KING;
+    public static final ForgeConfigSpec.EnumValue<ThirdPartySizePolicy> THIRD_PARTY_SIZE_POLICY;
 
     public enum ThirdPartySizePolicy {
         SKIP_EXISTING,
@@ -17,7 +17,7 @@ public final class ModServerConfig {
     }
 
     static {
-        ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
+        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
 
         builder.push("fishing");
         PENDING_CATCH_TIMEOUT_SECONDS = builder
@@ -27,13 +27,13 @@ public final class ModServerConfig {
                 .comment("Enable extra bobber dip, splash particles, and deep sound cues when a Large/Giant/Fish King bites.")
                 .define("enableBiteHint", true);
         BROADCAST_FISH_KING = builder
-                .comment("Broadcast a server-wide message when a player catches a Fish King.")
+                .comment("Broadcast a server-wide message when a player catches a Fish King or ultra-rare mythic morph.")
                 .define("broadcastFishKing", true);
         builder.pop();
 
         builder.push("compatibility");
         THIRD_PARTY_SIZE_POLICY = builder
-                .comment("How to handle fish that already carry third-party length data (e.g. Tide): SKIP_EXISTING, IMPORT_EXISTING, or OVERRIDE.")
+                .comment("How to handle fish that already carry third-party length data: SKIP_EXISTING, IMPORT_EXISTING, or OVERRIDE.")
                 .defineEnum("thirdPartySizePolicy", ThirdPartySizePolicy.SKIP_EXISTING);
         builder.pop();
 

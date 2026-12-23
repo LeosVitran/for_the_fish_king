@@ -1,0 +1,22 @@
+{
+    "type":  "minecraft:crafting_shaped",
+    "pattern":  [
+                    "PPP",
+                    "SIS"
+                ],
+    "key":  {
+                "P":  {
+                          "item":  "minecraft:oak_planks"
+                      },
+                "S":  {
+                          "item":  "minecraft:stick"
+                      },
+                "I":  {
+                          "item":  "minecraft:iron_nugget"
+                      }
+            },
+    "result":  {
+                   "item":  "forthefishking:oak_specimen_mount",
+                   "count":  1
+               }
+}

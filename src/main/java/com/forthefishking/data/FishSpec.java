@@ -3,23 +3,11 @@ package com.forthefishking.data;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Rarity;
 
 import java.util.Optional;
 
-/**
- * Datapack-driven specification for any vanilla or modded fish species.
- * Supports a 4-tier 3D trophy rendering pipeline:
- * <ol>
- *   <li>Live 3D Entity rendering (explicit {@code entity_type} or zero-config auto-discovery; supports GeckoLib)</li>
- *   <li>Dedicated or template Blockbench 3D JSON {@code model}</li>
- *   <li>External 3D {@code display_item} model</li>
- *   <li>2D extruded item fallback</li>
- * </ol>
- */
 public record FishSpec(
         float minLengthCm,
         float avgLengthCm,
@@ -36,9 +24,10 @@ public record FishSpec(
         float yOffset,
         float zOffset
 ) {
-    /**
-     * Convenience constructor for simple specs without custom entity/display offsets.
-     */
+    public static final float CM_PER_BLOCK = 100.0f;
+    public static final float MIN_METRIC_BLOCKS = 0.22f;
+    public static final float MAX_METRIC_BLOCKS = 4.50f;
+
     public FishSpec(
             float minLengthCm,
             float avgLengthCm,
@@ -68,41 +57,6 @@ public record FishSpec(
             Codec.FLOAT.optionalFieldOf("z_offset", 0.0f).forGetter(FishSpec::zOffset)
     ).apply(instance, FishSpec::new));
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, FishSpec> STREAM_CODEC = StreamCodec.of(
-            (buf, spec) -> {
-                buf.writeFloat(spec.minLengthCm);
-                buf.writeFloat(spec.avgLengthCm);
-                buf.writeFloat(spec.maxLengthCm);
-                buf.writeDouble(spec.densityK);
-                buf.writeOptional(spec.model, FriendlyByteBuf::writeResourceLocation);
-                buf.writeFloat(spec.baseModelLengthCm);
-                buf.writeOptional(spec.entityType, FriendlyByteBuf::writeResourceLocation);
-                buf.writeBoolean(spec.preferEntityRender);
-                buf.writeOptional(spec.displayItem, FriendlyByteBuf::writeResourceLocation);
-                buf.writeFloat(spec.renderScaleMultiplier);
-                buf.writeFloat(spec.yawOffset);
-                buf.writeFloat(spec.pitchOffset);
-                buf.writeFloat(spec.yOffset);
-                buf.writeFloat(spec.zOffset);
-            },
-            buf -> new FishSpec(
-                    buf.readFloat(),
-                    buf.readFloat(),
-                    buf.readFloat(),
-                    buf.readDouble(),
-                    buf.readOptional(FriendlyByteBuf::readResourceLocation),
-                    buf.readFloat(),
-                    buf.readOptional(FriendlyByteBuf::readResourceLocation),
-                    buf.readBoolean(),
-                    buf.readOptional(FriendlyByteBuf::readResourceLocation),
-                    buf.readFloat(),
-                    buf.readFloat(),
-                    buf.readFloat(),
-                    buf.readFloat(),
-                    buf.readFloat()
-            )
-    );
-
     public FishSpec {
         minLengthCm = Math.max(1.0f, minLengthCm);
         maxLengthCm = Math.max(minLengthCm + 2.0f, maxLengthCm);
@@ -125,17 +79,42 @@ public record FishSpec(
         }
     }
 
-    /**
-     * True 1:1 Minecraft metric scale: 100 cm = 1.0 block nose-to-tail across all vanilla and modded species.
-     */
-    public static final float CM_PER_BLOCK = 100.0f;
-    public static final float MIN_METRIC_BLOCKS = 0.22f;
-    public static final float MAX_METRIC_BLOCKS = 4.50f;
+    public void toNetwork(FriendlyByteBuf buf) {
+        buf.writeFloat(minLengthCm);
+        buf.writeFloat(avgLengthCm);
+        buf.writeFloat(maxLengthCm);
+        buf.writeDouble(densityK);
+        buf.writeOptional(model, FriendlyByteBuf::writeResourceLocation);
+        buf.writeFloat(baseModelLengthCm);
+        buf.writeOptional(entityType, FriendlyByteBuf::writeResourceLocation);
+        buf.writeBoolean(preferEntityRender);
+        buf.writeOptional(displayItem, FriendlyByteBuf::writeResourceLocation);
+        buf.writeFloat(renderScaleMultiplier);
+        buf.writeFloat(yawOffset);
+        buf.writeFloat(pitchOffset);
+        buf.writeFloat(yOffset);
+        buf.writeFloat(zOffset);
+    }
 
-    /**
-     * Converts a caught fish's physical length in centimeters into its unified world-space target length
-     * in blocks ({@code 100 cm = 1.0 block}), completely independent of species or model origin.
-     */
+    public static FishSpec fromNetwork(FriendlyByteBuf buf) {
+        return new FishSpec(
+                buf.readFloat(),
+                buf.readFloat(),
+                buf.readFloat(),
+                buf.readDouble(),
+                buf.readOptional(FriendlyByteBuf::readResourceLocation),
+                buf.readFloat(),
+                buf.readOptional(FriendlyByteBuf::readResourceLocation),
+                buf.readBoolean(),
+                buf.readOptional(FriendlyByteBuf::readResourceLocation),
+                buf.readFloat(),
+                buf.readFloat(),
+                buf.readFloat(),
+                buf.readFloat(),
+                buf.readFloat()
+        );
+    }
+
     public static float computeMetricLengthBlocks(float actualLengthCm) {
         if (Float.isNaN(actualLengthCm) || actualLengthCm <= 0.0f) {
             return MIN_METRIC_BLOCKS;

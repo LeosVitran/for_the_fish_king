@@ -1,29 +1,29 @@
 package com.forthefishking.registry;
 
 import com.forthefishking.ForTheFishKing;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.sounds.SoundEvent;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
 
 public final class ModSounds {
     public static final DeferredRegister<SoundEvent> SOUND_EVENTS =
-            DeferredRegister.create(Registries.SOUND_EVENT, ForTheFishKing.MOD_ID);
+            DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, ForTheFishKing.MOD_ID);
 
-    public static final DeferredHolder<SoundEvent, SoundEvent> BIG_FISH_BITE =
+    public static final RegistryObject<SoundEvent> BIG_FISH_BITE =
             registerVariable("fishing.big_fish_bite");
 
-    public static final DeferredHolder<SoundEvent, SoundEvent> RECORD_BREAK =
+    public static final RegistryObject<SoundEvent> RECORD_BREAK =
             registerVariable("fishing.record_break");
 
-    public static final DeferredHolder<SoundEvent, SoundEvent> FISH_KING_FANFARE =
+    public static final RegistryObject<SoundEvent> FISH_KING_FANFARE =
             registerVariable("fishing.fish_king_fanfare");
 
     private ModSounds() {}
 
-    private static DeferredHolder<SoundEvent, SoundEvent> registerVariable(String name) {
-        return SOUND_EVENTS.register(name, () -> SoundEvent.createVariableRangeEvent(ForTheFishKing.id(name)));
+    private static RegistryObject<SoundEvent> registerVariable(String name) {
+        return SOUND_EVENTS.register(name, () -> new SoundEvent(ForTheFishKing.id(name)));
     }
 
     public static void register(IEventBus modEventBus) {

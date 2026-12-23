@@ -3,8 +3,9 @@ package com.forthefishking.menu;
 import com.forthefishking.item.FishSpecimenItem;
 import com.forthefishking.item.SpecimenCaseItem;
 import com.forthefishking.registry.ModMenus;
-import net.minecraft.core.NonNullList;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
@@ -14,16 +15,18 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.ItemContainerContents;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * 18-slot portable container menu for {@link SpecimenCaseItem}.
- * Strictly accepts only {@link FishSpecimenItem} and locks the held case slot to prevent duplication or self-nesting.
+ * 18-slot portable container menu for {@link SpecimenCaseItem} (1.19.2 Forge NBT-backed).
  */
 public class SpecimenCaseMenu extends AbstractContainerMenu {
     public static final int CASE_ROWS = 2;
     public static final int CASE_COLS = 9;
-    public static final int CASE_SLOTS = CASE_ROWS * CASE_COLS; // 18 slots
+    public static final int CASE_SLOTS = CASE_ROWS * CASE_COLS;
+    private static final String TAG_ITEMS = "SpecimenItems";
 
     private final ItemStack caseStack;
     private final int lockedPlayerSlot;
@@ -50,7 +53,6 @@ public class SpecimenCaseMenu extends AbstractContainerMenu {
 
         loadFromCaseStack();
 
-        // 18 Specimen Case slots (2 rows x 9 cols)
         for (int row = 0; row < CASE_ROWS; row++) {
             for (int col = 0; col < CASE_COLS; col++) {
                 int index = col + row * CASE_COLS;
@@ -60,7 +62,6 @@ public class SpecimenCaseMenu extends AbstractContainerMenu {
             }
         }
 
-        // Player inventory (3 rows x 9 cols)
         int invY = 68;
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
@@ -71,7 +72,6 @@ public class SpecimenCaseMenu extends AbstractContainerMenu {
             }
         }
 
-        // Player hotbar (9 slots)
         int hotbarY = 126;
         for (int col = 0; col < 9; col++) {
             int x = 8 + col * 18;
@@ -79,9 +79,28 @@ public class SpecimenCaseMenu extends AbstractContainerMenu {
         }
     }
 
+    public static List<ItemStack> readNonEmptyItems(ItemStack caseStack) {
+        List<ItemStack> result = new ArrayList<>();
+        if (caseStack == null || caseStack.isEmpty() || !caseStack.hasTag()) {
+            return result;
+        }
+        CompoundTag tag = caseStack.getTag();
+        if (tag == null || !tag.contains(TAG_ITEMS, Tag.TAG_LIST)) {
+            return result;
+        }
+        ListTag list = tag.getList(TAG_ITEMS, Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++) {
+            ItemStack item = ItemStack.of(list.getCompound(i));
+            if (!item.isEmpty()) {
+                result.add(item);
+            }
+        }
+        return result;
+    }
+
     private static ItemStack resolveCaseStack(Inventory inv, int slot) {
         if (slot == Inventory.SLOT_OFFHAND) {
-            return inv.offhand.getFirst();
+            return inv.offhand.get(0);
         }
         if (slot >= 0 && slot < inv.items.size()) {
             return inv.items.get(slot);
@@ -90,16 +109,22 @@ public class SpecimenCaseMenu extends AbstractContainerMenu {
     }
 
     private void loadFromCaseStack() {
-        if (caseStack.isEmpty()) {
+        if (caseStack.isEmpty() || !caseStack.hasTag()) {
+            return;
+        }
+        CompoundTag tag = caseStack.getTag();
+        if (tag == null || !tag.contains(TAG_ITEMS, Tag.TAG_LIST)) {
             return;
         }
         loadingContents = true;
         try {
-            ItemContainerContents contents = caseStack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
-            NonNullList<ItemStack> loaded = NonNullList.withSize(CASE_SLOTS, ItemStack.EMPTY);
-            contents.copyInto(loaded);
-            for (int i = 0; i < CASE_SLOTS; i++) {
-                caseContainer.setItem(i, loaded.get(i));
+            ListTag list = tag.getList(TAG_ITEMS, Tag.TAG_COMPOUND);
+            for (int i = 0; i < list.size(); i++) {
+                CompoundTag slotTag = list.getCompound(i);
+                int slotIdx = slotTag.getByte("Slot") & 255;
+                if (slotIdx < CASE_SLOTS) {
+                    caseContainer.setItem(slotIdx, ItemStack.of(slotTag));
+                }
             }
         } finally {
             loadingContents = false;
@@ -110,11 +135,17 @@ public class SpecimenCaseMenu extends AbstractContainerMenu {
         if (caseStack.isEmpty()) {
             return;
         }
-        NonNullList<ItemStack> items = NonNullList.withSize(CASE_SLOTS, ItemStack.EMPTY);
+        ListTag list = new ListTag();
         for (int i = 0; i < CASE_SLOTS; i++) {
-            items.set(i, caseContainer.getItem(i).copy());
+            ItemStack item = caseContainer.getItem(i);
+            if (!item.isEmpty()) {
+                CompoundTag slotTag = new CompoundTag();
+                slotTag.putByte("Slot", (byte) i);
+                item.save(slotTag);
+                list.add(slotTag);
+            }
         }
-        caseStack.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(items));
+        caseStack.getOrCreateTag().put(TAG_ITEMS, list);
     }
 
     @Override
@@ -160,7 +191,7 @@ public class SpecimenCaseMenu extends AbstractContainerMenu {
         }
 
         if (stack.isEmpty()) {
-            slot.setByPlayer(ItemStack.EMPTY);
+            slot.set(ItemStack.EMPTY);
         } else {
             slot.setChanged();
         }

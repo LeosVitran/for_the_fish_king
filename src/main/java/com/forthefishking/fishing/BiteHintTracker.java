@@ -18,10 +18,6 @@ import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 
-/**
- * Tracks pre-rolled fish size percentiles at bite time so big fish / Fish Kings produce
- * authentic bobber dip, splash, and sound hints that match the actual caught fish.
- */
 public final class BiteHintTracker {
     public static final BiteHintTracker INSTANCE = new BiteHintTracker();
 
@@ -40,7 +36,7 @@ public final class BiteHintTracker {
     }
 
     public void onHookBite(FishingHook hook, int hookLuck) {
-        if (hook == null || hook.level().isClientSide() || !(hook.level() instanceof ServerLevel serverLevel)) {
+        if (hook == null || hook.level.isClientSide || !(hook.level instanceof ServerLevel serverLevel)) {
             return;
         }
 
@@ -105,7 +101,7 @@ public final class BiteHintTracker {
                 bubbleCount = 9;
                 pitch = 0.72f;
             }
-            default -> { // LARGE
+            default -> {
                 extraDip = 0.20;
                 splashCount = 10;
                 bubbleCount = 5;

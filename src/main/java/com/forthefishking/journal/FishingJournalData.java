@@ -5,8 +5,11 @@ import com.forthefishking.core.FishVariant;
 import com.forthefishking.core.SpecimenData;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
@@ -21,7 +24,7 @@ import java.util.Set;
 
 /**
  * Persistent per-player Fishing Journal recording discovered species, total catches,
- * Fish King counts, discovered realistic/fantasy morph variants, and separate personal Longest & Heaviest records.
+ * Fish King counts, discovered realistic/fantasy morph variants, and separate Longest & Heaviest records.
  */
 public record FishingJournalData(Map<ResourceLocation, SpeciesRecord> entries) {
 
@@ -69,34 +72,73 @@ public record FishingJournalData(Map<ResourceLocation, SpeciesRecord> entries) {
                 FishVariant.CODEC.listOf().optionalFieldOf("discovered_variants", List.of()).forGetter(SpeciesRecord::discoveredVariants)
         ).apply(instance, SpeciesRecord::new));
 
-        public static final StreamCodec<RegistryFriendlyByteBuf, SpeciesRecord> STREAM_CODEC = StreamCodec.of(
-                (buf, r) -> {
-                    buf.writeVarInt(r.catchCount);
-                    buf.writeFloat(r.bestLengthCm);
-                    buf.writeFloat(r.bestWeightGrams);
-                    FishTier.STREAM_CODEC.encode(buf, r.bestTier);
-                    buf.writeVarInt(r.fishKingCount);
-                    buf.writeVarLong(r.firstCaughtDay);
-                    buf.writeVarInt(r.discoveredVariants.size());
-                    for (FishVariant v : r.discoveredVariants) {
-                        FishVariant.STREAM_CODEC.encode(buf, v);
-                    }
-                },
-                buf -> {
-                    int count = buf.readVarInt();
-                    float len = buf.readFloat();
-                    float weight = buf.readFloat();
-                    FishTier tier = FishTier.STREAM_CODEC.decode(buf);
-                    int kings = buf.readVarInt();
-                    long firstDay = buf.readVarLong();
-                    int varCount = buf.readVarInt();
-                    List<FishVariant> variants = new ArrayList<>(Math.max(0, varCount));
-                    for (int i = 0; i < varCount; i++) {
-                        variants.add(FishVariant.STREAM_CODEC.decode(buf));
-                    }
-                    return new SpeciesRecord(count, len, weight, tier, kings, firstDay, variants);
+        public void toNetwork(FriendlyByteBuf buf) {
+            buf.writeVarInt(catchCount);
+            buf.writeFloat(bestLengthCm);
+            buf.writeFloat(bestWeightGrams);
+            bestTier.toNetwork(buf);
+            buf.writeVarInt(fishKingCount);
+            buf.writeVarLong(firstCaughtDay);
+            buf.writeVarInt(discoveredVariants.size());
+            for (FishVariant v : discoveredVariants) {
+                v.toNetwork(buf);
+            }
+        }
+
+        public static SpeciesRecord fromNetwork(FriendlyByteBuf buf) {
+            int count = buf.readVarInt();
+            float len = buf.readFloat();
+            float weight = buf.readFloat();
+            FishTier tier = FishTier.fromNetwork(buf);
+            int kings = buf.readVarInt();
+            long firstDay = buf.readVarLong();
+            int varCount = buf.readVarInt();
+            List<FishVariant> variants = new ArrayList<>(Math.max(0, varCount));
+            for (int i = 0; i < varCount; i++) {
+                variants.add(FishVariant.fromNetwork(buf));
+            }
+            return new SpeciesRecord(count, len, weight, tier, kings, firstDay, variants);
+        }
+
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            tag.putInt("catch_count", catchCount);
+            tag.putFloat("best_length_cm", bestLengthCm);
+            tag.putFloat("best_weight_grams", bestWeightGrams);
+            tag.putString("best_tier", bestTier.getSerializedName());
+            tag.putInt("fish_king_count", fishKingCount);
+            tag.putLong("first_caught_day", firstCaughtDay);
+            if (!discoveredVariants.isEmpty()) {
+                ListTag list = new ListTag();
+                for (FishVariant v : discoveredVariants) {
+                    list.add(StringTag.valueOf(v.getSerializedName()));
                 }
-        );
+                tag.put("discovered_variants", list);
+            }
+            return tag;
+        }
+
+        public static SpeciesRecord fromTag(CompoundTag tag) {
+            List<FishVariant> vars = new ArrayList<>();
+            if (tag.contains("discovered_variants", Tag.TAG_LIST)) {
+                ListTag list = tag.getList("discovered_variants", Tag.TAG_STRING);
+                for (int i = 0; i < list.size(); i++) {
+                    FishVariant v = FishVariant.byName(list.getString(i));
+                    if (v.isVariant()) {
+                        vars.add(v);
+                    }
+                }
+            }
+            return new SpeciesRecord(
+                    tag.getInt("catch_count"),
+                    tag.getFloat("best_length_cm"),
+                    tag.getFloat("best_weight_grams"),
+                    FishTier.byName(tag.getString("best_tier")),
+                    tag.getInt("fish_king_count"),
+                    Math.max(1L, tag.getLong("first_caught_day")),
+                    vars
+            );
+        }
 
         public String formattedBestLength() {
             return String.format(Locale.ROOT, "%.1f cm", bestLengthCm);
@@ -132,32 +174,53 @@ public record FishingJournalData(Map<ResourceLocation, SpeciesRecord> entries) {
             Codec.unboundedMap(ResourceLocation.CODEC, SpeciesRecord.CODEC)
                     .xmap(FishingJournalData::new, FishingJournalData::entries);
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, FishingJournalData> STREAM_CODEC = StreamCodec.of(
-            (buf, data) -> {
-                buf.writeVarInt(data.entries.size());
-                for (Map.Entry<ResourceLocation, SpeciesRecord> entry : data.entries.entrySet()) {
-                    buf.writeResourceLocation(entry.getKey());
-                    SpeciesRecord.STREAM_CODEC.encode(buf, entry.getValue());
-                }
-            },
-            buf -> {
-                int size = buf.readVarInt();
-                Map<ResourceLocation, SpeciesRecord> map = new HashMap<>(Math.max(size, 4));
-                for (int i = 0; i < size; i++) {
-                    ResourceLocation id = buf.readResourceLocation();
-                    SpeciesRecord rec = SpeciesRecord.STREAM_CODEC.decode(buf);
-                    map.put(id, rec);
-                }
-                return new FishingJournalData(map);
-            }
-    );
-
     public FishingJournalData {
         entries = entries == null ? Collections.emptyMap() : Collections.unmodifiableMap(new HashMap<>(entries));
     }
 
     public static FishingJournalData empty() {
         return new FishingJournalData(Collections.emptyMap());
+    }
+
+    public void toNetwork(FriendlyByteBuf buf) {
+        buf.writeVarInt(entries.size());
+        for (Map.Entry<ResourceLocation, SpeciesRecord> entry : entries.entrySet()) {
+            buf.writeResourceLocation(entry.getKey());
+            entry.getValue().toNetwork(buf);
+        }
+    }
+
+    public static FishingJournalData fromNetwork(FriendlyByteBuf buf) {
+        int size = buf.readVarInt();
+        Map<ResourceLocation, SpeciesRecord> map = new HashMap<>(Math.max(size, 4));
+        for (int i = 0; i < size; i++) {
+            ResourceLocation id = buf.readResourceLocation();
+            SpeciesRecord rec = SpeciesRecord.fromNetwork(buf);
+            map.put(id, rec);
+        }
+        return new FishingJournalData(map);
+    }
+
+    public CompoundTag toTag() {
+        CompoundTag root = new CompoundTag();
+        for (Map.Entry<ResourceLocation, SpeciesRecord> entry : entries.entrySet()) {
+            root.put(entry.getKey().toString(), entry.getValue().toTag());
+        }
+        return root;
+    }
+
+    public static FishingJournalData fromTag(CompoundTag root) {
+        if (root == null || root.isEmpty()) {
+            return empty();
+        }
+        Map<ResourceLocation, SpeciesRecord> map = new HashMap<>();
+        for (String key : root.getAllKeys()) {
+            ResourceLocation id = ResourceLocation.tryParse(key);
+            if (id != null && root.contains(key, Tag.TAG_COMPOUND)) {
+                map.put(id, SpeciesRecord.fromTag(root.getCompound(key)));
+            }
+        }
+        return new FishingJournalData(map);
     }
 
     public Optional<SpeciesRecord> getRecord(ResourceLocation speciesId) {
@@ -202,10 +265,6 @@ public record FishingJournalData(Map<ResourceLocation, SpeciesRecord> entries) {
                 .max((a, b) -> Float.compare(a.getValue().bestWeightGrams(), b.getValue().bestWeightGrams()));
     }
 
-    /**
-     * Records a caught fish immutably and reports whether it unlocked a new species
-     * or broke the player's Longest and/or Heaviest personal record.
-     */
     public RecordOutcome recordCatch(SpecimenData data) {
         ResourceLocation speciesId = data.sourceItem();
         SpeciesRecord prev = entries.get(speciesId);

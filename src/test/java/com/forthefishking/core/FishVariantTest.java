@@ -49,19 +49,10 @@ class FishVariantTest {
                 + counts.get(FishVariant.BRONZE)) / (double) samples;
         double normalRate = counts.get(FishVariant.NORMAL) / (double) samples;
 
-        // Ultra-rare fantasy morphs ~0.50% (strictly under 1.0%)
-        assertTrue(fantasyRate > 0.0035 && fantasyRate < 0.0070,
-                "Expected ~0.50% fantasy morph rate, got " + fantasyRate);
-        // Rare realistic morphs ~12.5%
-        assertTrue(realisticRate > 0.115 && realisticRate < 0.135,
-                "Expected ~12.5% realistic morph rate, got " + realisticRate);
-        // Everyday natural colorations ~77.0% so nearly every caught fish gets a distinct natural color
-        assertTrue(commonColorRate > 0.740 && commonColorRate < 0.800,
-                "Expected ~77% everyday natural coloration rate, got " + commonColorRate);
-        // Original palette ~10.0%
-        assertTrue(normalRate > 0.085 && normalRate < 0.115,
-                "Expected ~10% original palette rate, got " + normalRate);
-        // Celestial is the rarest of all
+        assertTrue(fantasyRate > 0.0035 && fantasyRate < 0.0070);
+        assertTrue(realisticRate > 0.115 && realisticRate < 0.135);
+        assertTrue(commonColorRate > 0.740 && commonColorRate < 0.800);
+        assertTrue(normalRate > 0.085 && normalRate < 0.115);
         assertTrue(counts.get(FishVariant.CELESTIAL) < counts.get(FishVariant.ABYSSAL));
         assertTrue(counts.get(FishVariant.ABYSSAL) < counts.get(FishVariant.STARLIGHT));
     }
@@ -69,29 +60,31 @@ class FishVariantTest {
     @Test
     void specimenDataCodecIsBackwardsCompatibleAndPreservesVariant() {
         SpecimenData original = new SpecimenData(
-                ResourceLocation.withDefaultNamespace("cod"),
+                new ResourceLocation("minecraft", "cod"),
                 110.0f, 15200.0f, FishTier.GIANT, "Angler", 12L,
-                ResourceLocation.withDefaultNamespace("ocean"), false, FishVariant.STARLIGHT
+                new ResourceLocation("minecraft", "ocean"), false, FishVariant.STARLIGHT
         );
 
-        JsonElement encoded = SpecimenData.CODEC.encodeStart(JsonOps.INSTANCE, original).getOrThrow();
-        SpecimenData decoded = SpecimenData.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow();
+        JsonElement encoded = SpecimenData.CODEC.encodeStart(JsonOps.INSTANCE, original)
+                .getOrThrow(false, msg -> { throw new AssertionError(msg); });
+        SpecimenData decoded = SpecimenData.CODEC.parse(JsonOps.INSTANCE, encoded)
+                .getOrThrow(false, msg -> { throw new AssertionError(msg); });
         assertEquals(FishVariant.STARLIGHT, decoded.variant());
         assertEquals(original, decoded);
 
-        // Simulate a legacy save without the "variant" key -> must default cleanly to NORMAL
         JsonObject legacyObj = encoded.getAsJsonObject().deepCopy();
         legacyObj.remove("variant");
-        SpecimenData legacyDecoded = SpecimenData.CODEC.parse(JsonOps.INSTANCE, legacyObj).getOrThrow();
+        SpecimenData legacyDecoded = SpecimenData.CODEC.parse(JsonOps.INSTANCE, legacyObj)
+                .getOrThrow(false, msg -> { throw new AssertionError(msg); });
         assertEquals(FishVariant.NORMAL, legacyDecoded.variant());
     }
 
     @Test
     void decisionPolicyProtectsBothRealisticAndFantasyVariantsFromAutoFillet() {
         SpecimenData commonNormal = new SpecimenData(
-                ResourceLocation.withDefaultNamespace("cod"),
+                new ResourceLocation("minecraft", "cod"),
                 50.0f, 1300.0f, FishTier.COMMON, "Player", 1L,
-                ResourceLocation.withDefaultNamespace("ocean"), false, FishVariant.NORMAL
+                new ResourceLocation("minecraft", "ocean"), false, FishVariant.NORMAL
         );
         SpecimenData commonAzure = commonNormal.withVariant(FishVariant.AZURE);
         SpecimenData commonAlbino = commonNormal.withVariant(FishVariant.ALBINO);
@@ -105,7 +98,6 @@ class FishVariantTest {
                 CatchDecisionPolicy.evaluate(ModClientConfig.CatchDecisionMode.SMART_PROMPT, commonAlbino));
         assertEquals(CatchDecisionPolicy.Action.PROMPT,
                 CatchDecisionPolicy.evaluate(ModClientConfig.CatchDecisionMode.SMART_PROMPT, commonStarlight));
-
         assertEquals(CatchDecisionPolicy.Action.AUTO_KEEP_SPECIMEN,
                 CatchDecisionPolicy.evaluate(ModClientConfig.CatchDecisionMode.AUTO_TROPHY_ONLY, commonStarlight));
     }
@@ -114,9 +106,9 @@ class FishVariantTest {
     void journalTracksDiscoveredVariantsWithoutDuplicates() {
         FishingJournalData journal = FishingJournalData.empty();
         SpecimenData normal = new SpecimenData(
-                ResourceLocation.withDefaultNamespace("salmon"),
+                new ResourceLocation("minecraft", "salmon"),
                 65.0f, 3200.0f, FishTier.COMMON, "Player", 1L,
-                ResourceLocation.withDefaultNamespace("river"), false, FishVariant.NORMAL
+                new ResourceLocation("minecraft", "river"), false, FishVariant.NORMAL
         );
         SpecimenData golden = normal.withVariant(FishVariant.GOLDEN);
         SpecimenData abyssal = normal.withVariant(FishVariant.ABYSSAL);

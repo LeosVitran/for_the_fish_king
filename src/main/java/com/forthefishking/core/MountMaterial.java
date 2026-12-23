@@ -1,19 +1,11 @@
 package com.forthefishking.core;
 
 import com.mojang.serialization.Codec;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.ByIdMap;
 import net.minecraft.util.StringRepresentable;
 
-import java.util.function.IntFunction;
-
 /**
- * 8-tier material ladder for 3D wall specimen mounts:
- * 5 woods (Oak, Spruce, Dark Oak, Cherry, Mangrove), 2 stone/metal (Polished Blackstone, Oxidized Copper),
- * and the prestige Gilded Fish King Throne plaque.
+ * 8-tier material ladder for 3D wall specimen mounts.
  */
 public enum MountMaterial implements StringRepresentable {
     OAK("oak", "forthefishking:specimen/oak_mount", "oak_specimen_mount", false),
@@ -26,10 +18,6 @@ public enum MountMaterial implements StringRepresentable {
     GILDED_KING("gilded_king", "forthefishking:specimen/gilded_king_mount", "gilded_king_specimen_mount", true);
 
     public static final Codec<MountMaterial> CODEC = StringRepresentable.fromEnum(MountMaterial::values);
-    private static final IntFunction<MountMaterial> BY_ID =
-            ByIdMap.continuous(MountMaterial::ordinal, values(), ByIdMap.OutOfBoundsStrategy.CLAMP);
-    public static final StreamCodec<ByteBuf, MountMaterial> STREAM_CODEC =
-            ByteBufCodecs.idMapper(BY_ID, MountMaterial::ordinal);
 
     private final String serializedName;
     private final String modelPath;
@@ -40,7 +28,7 @@ public enum MountMaterial implements StringRepresentable {
     MountMaterial(String serializedName, String modelPath, String itemId, boolean prestigious) {
         this.serializedName = serializedName;
         this.modelPath = modelPath;
-        this.modelLocation = ResourceLocation.parse(modelPath);
+        this.modelLocation = new ResourceLocation(modelPath);
         this.itemId = itemId;
         this.prestigious = prestigious;
     }
@@ -67,9 +55,11 @@ public enum MountMaterial implements StringRepresentable {
     }
 
     public static MountMaterial byName(String name) {
-        for (MountMaterial mat : values()) {
-            if (mat.serializedName.equals(name)) {
-                return mat;
+        if (name != null) {
+            for (MountMaterial mat : values()) {
+                if (mat.serializedName.equals(name)) {
+                    return mat;
+                }
             }
         }
         return OAK;

@@ -18,7 +18,7 @@ class FishMeasurementMathTest {
 
     private static final FishSpec COD_SPEC = new FishSpec(
             25.0f, 60.0f, 150.0f, 0.0105,
-            Optional.of(ResourceLocation.fromNamespaceAndPath("forthefishking", "specimen/cod")),
+            Optional.of(new ResourceLocation("forthefishking", "specimen/cod")),
             60.0f
     );
 
@@ -27,14 +27,12 @@ class FishMeasurementMathTest {
         Random random = new Random(42L);
         for (int i = 0; i < 20_000; i++) {
             FishMeasurementMath.Measurement m = FishMeasurementMath.roll(COD_SPEC, random);
-            assertTrue(m.lengthCm() >= COD_SPEC.minLengthCm() && m.lengthCm() <= COD_SPEC.maxLengthCm(),
-                    "Length out of bounds: " + m.lengthCm());
+            assertTrue(m.lengthCm() >= COD_SPEC.minLengthCm() && m.lengthCm() <= COD_SPEC.maxLengthCm());
 
             double baseWeight = COD_SPEC.densityK() * m.lengthCm() * m.lengthCm() * m.lengthCm();
             double minWeight = baseWeight * (1.0 - FishMeasurementMath.MAX_PLUMPNESS_VARIANCE) - 1.0;
             double maxWeight = baseWeight * (1.0 + FishMeasurementMath.MAX_PLUMPNESS_VARIANCE) + 1.0;
-            assertTrue(m.weightGrams() >= minWeight && m.weightGrams() <= maxWeight,
-                    "Weight out of bounds for L=" + m.lengthCm() + ": " + m.weightGrams());
+            assertTrue(m.weightGrams() >= minWeight && m.weightGrams() <= maxWeight);
         }
     }
 
@@ -65,11 +63,11 @@ class FishMeasurementMathTest {
         double[] quantiles = {0.01, 0.05, 0.25, 0.50, 0.70, 0.90, 0.98, 0.995};
         for (double q : quantiles) {
             double len = FishMeasurementMath.lengthForPercentile(COD_SPEC, q);
-            assertTrue(len > prev, "Length must strictly increase with percentile");
+            assertTrue(len > prev);
             prev = len;
 
             double recovered = FishMeasurementMath.percentileForLength(COD_SPEC, len);
-            assertEquals(q, recovered, 0.002, "Inverse percentile mismatch at q=" + q);
+            assertEquals(q, recovered, 0.002);
         }
         assertEquals(COD_SPEC.avgLengthCm(), FishMeasurementMath.lengthForPercentile(COD_SPEC, 0.50), 0.01);
     }
@@ -77,49 +75,44 @@ class FishMeasurementMathTest {
     @Test
     void fishSpecManagerResolvesDatapackTargetItemIds() {
         ResourceLocation mapped = FishSpecManager.resolveTargetItemId(
-                ResourceLocation.fromNamespaceAndPath("forthefishking", "minecraft/cod"));
-        assertEquals(ResourceLocation.withDefaultNamespace("cod"), mapped);
+                new ResourceLocation("forthefishking", "minecraft/cod"));
+        assertEquals(new ResourceLocation("minecraft", "cod"), mapped);
 
         ResourceLocation thirdParty = FishSpecManager.resolveTargetItemId(
-                ResourceLocation.fromNamespaceAndPath("modpack", "aquaculture/arapaima"));
-        assertEquals(ResourceLocation.fromNamespaceAndPath("aquaculture", "arapaima"), thirdParty);
+                new ResourceLocation("modpack", "aquaculture/arapaima"));
+        assertEquals(new ResourceLocation("aquaculture", "arapaima"), thirdParty);
 
         ResourceLocation direct = FishSpecManager.resolveTargetItemId(
-                ResourceLocation.fromNamespaceAndPath("forthefishking", "river_bass"));
-        assertEquals(ResourceLocation.fromNamespaceAndPath("forthefishking", "river_bass"), direct);
+                new ResourceLocation("forthefishking", "river_bass"));
+        assertEquals(new ResourceLocation("forthefishking", "river_bass"), direct);
     }
 
     @Test
     void codecsRoundTripAndFormattingWorks() {
-        JsonElement specJson = FishSpec.CODEC.encodeStart(JsonOps.INSTANCE, COD_SPEC).getOrThrow();
-        FishSpec decodedSpec = FishSpec.CODEC.parse(JsonOps.INSTANCE, specJson).getOrThrow();
+        JsonElement specJson = FishSpec.CODEC.encodeStart(JsonOps.INSTANCE, COD_SPEC)
+                .getOrThrow(false, msg -> { throw new AssertionError(msg); });
+        FishSpec decodedSpec = FishSpec.CODEC.parse(JsonOps.INSTANCE, specJson)
+                .getOrThrow(false, msg -> { throw new AssertionError(msg); });
         assertEquals(COD_SPEC, decodedSpec);
 
         SpecimenData specimen = new SpecimenData(
-                ResourceLocation.withDefaultNamespace("cod"),
-                128.4f,
-                22450.0f,
-                FishTier.FISH_KING,
-                "LeosVitran",
-                15L,
-                ResourceLocation.withDefaultNamespace("ocean"),
-                true
+                new ResourceLocation("minecraft", "cod"),
+                128.4f, 22450.0f, FishTier.FISH_KING, "LeosVitran", 15L,
+                new ResourceLocation("minecraft", "ocean"), true
         );
-        JsonElement specimenJson = SpecimenData.CODEC.encodeStart(JsonOps.INSTANCE, specimen).getOrThrow();
-        SpecimenData decodedSpecimen = SpecimenData.CODEC.parse(JsonOps.INSTANCE, specimenJson).getOrThrow();
+        JsonElement specimenJson = SpecimenData.CODEC.encodeStart(JsonOps.INSTANCE, specimen)
+                .getOrThrow(false, msg -> { throw new AssertionError(msg); });
+        SpecimenData decodedSpecimen = SpecimenData.CODEC.parse(JsonOps.INSTANCE, specimenJson)
+                .getOrThrow(false, msg -> { throw new AssertionError(msg); });
         assertEquals(specimen, decodedSpecimen);
+        assertEquals(specimen, SpecimenData.fromTag(specimen.toTag()).orElseThrow());
         assertEquals("128.4 cm", specimen.formattedLength());
         assertEquals("22.45 kg", specimen.formattedWeight());
 
         SpecimenData tiny = new SpecimenData(
-                ResourceLocation.withDefaultNamespace("tropical_fish"),
-                9.2f,
-                14.5f,
-                FishTier.TINY,
-                "Alex",
-                1L,
-                ResourceLocation.withDefaultNamespace("warm_ocean"),
-                false
+                new ResourceLocation("minecraft", "tropical_fish"),
+                9.2f, 14.5f, FishTier.TINY, "Alex", 1L,
+                new ResourceLocation("minecraft", "warm_ocean"), false
         );
         assertEquals("14.5 g", tiny.formattedWeight());
     }

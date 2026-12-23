@@ -1,0 +1,23 @@
+{
+    "type":  "minecraft:crafting_shaped",
+    "pattern":  [
+                    "GGG",
+                    "GWG",
+                    "GDG"
+                ],
+    "key":  {
+                "G":  {
+                          "item":  "minecraft:gold_ingot"
+                      },
+                "W":  {
+                          "item":  "minecraft:red_wool"
+                      },
+                "D":  {
+                          "item":  "minecraft:diamond"
+                      }
+            },
+    "result":  {
+                   "item":  "forthefishking:gilded_king_specimen_mount",
+                   "count":  1
+               }
+}

@@ -6,15 +6,16 @@ import com.forthefishking.core.FishTier;
 import com.forthefishking.core.SpecimenData;
 import com.forthefishking.fishing.CatchDecision;
 import com.forthefishking.item.FishSpecimenItem;
-import com.forthefishking.network.C2SCatchDecisionPayload;
-import com.forthefishking.network.S2CBiteHintPayload;
-import com.forthefishking.network.S2CPendingCatchPayload;
+import com.forthefishking.network.C2SCatchDecisionPacket;
+import com.forthefishking.network.ModNetworking;
+import com.forthefishking.network.S2CBiteHintPacket;
+import com.forthefishking.network.S2CPendingCatchPacket;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiComponent;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.ClickEvent;
@@ -24,15 +25,15 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
-import net.neoforged.neoforge.client.event.ScreenEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.client.event.RegisterClientCommandsEvent;
+import net.minecraftforge.client.event.ScreenEvent;
+import net.minecraftforge.client.gui.overlay.ForgeGui;
 
 import java.util.UUID;
 
 /**
  * Prominent top-center catch decision banner supporting both instant one-tap hotkey ({@code K}, rebindable)
- * and clickable chat / HUD buttons (press {@code T} to click), or simply keep fishing to auto-fillet.
+ * and clickable chat / HUD buttons (1.19.2 Forge).
  */
 public final class CatchDecisionHud {
     private static final int CARD_WIDTH = 236;
@@ -42,7 +43,6 @@ public final class CatchDecisionHud {
     private static ActiveCard activeCard;
     private static ActiveBiteHint activeBiteHint;
 
-    // Cached screen-space button bounds for direct mouse click while ChatScreen is open
     private static int keepBtnX, keepBtnY, keepBtnW, keepBtnH;
     private static int filletBtnX, filletBtnY, filletBtnW, filletBtnH;
     private static boolean buttonsVisible;
@@ -98,13 +98,13 @@ public final class CatchDecisionHud {
         );
     }
 
-    public static void onPendingCatchReceived(S2CPendingCatchPayload payload) {
+    public static void onPendingCatchReceived(S2CPendingCatchPacket payload) {
         ModClientConfig.CatchDecisionMode mode = ModClientConfig.CATCH_DECISION_MODE.get();
         CatchDecisionPolicy.Action action = CatchDecisionPolicy.evaluate(mode, payload.specimenData());
 
         switch (action) {
             case AUTO_KEEP_SPECIMEN -> {
-                PacketDistributor.sendToServer(new C2SCatchDecisionPayload(payload.catchId(), CatchDecision.KEEP_SPECIMEN));
+                ModNetworking.sendToServer(new C2SCatchDecisionPacket(payload.catchId(), CatchDecision.KEEP_SPECIMEN));
                 showActionBarNotice(Component.translatable(
                         "hud.forthefishking.auto_kept",
                         payload.specimenData().tier().displayName(),
@@ -114,7 +114,7 @@ public final class CatchDecisionHud {
                 activeCard = null;
             }
             case AUTO_FILLET -> {
-                PacketDistributor.sendToServer(new C2SCatchDecisionPayload(payload.catchId(), CatchDecision.FILLET));
+                ModNetworking.sendToServer(new C2SCatchDecisionPacket(payload.catchId(), CatchDecision.FILLET));
                 showActionBarNotice(Component.translatable(
                         "hud.forthefishking.auto_filleted",
                         payload.specimenData().tier().displayName(),
@@ -177,7 +177,7 @@ public final class CatchDecisionHud {
         mc.player.displayClientMessage(line, false);
     }
 
-    public static void onBiteHintReceived(S2CBiteHintPayload payload) {
+    public static void onBiteHintReceived(S2CBiteHintPacket payload) {
         activeBiteHint = new ActiveBiteHint(payload.tier());
     }
 
@@ -203,17 +203,13 @@ public final class CatchDecisionHud {
 
         if (activeCard == null) {
             buttonsVisible = false;
-            // Drain any stale key presses while no catch decision is active
             while (ModKeyMappings.KEEP_SPECIMEN.consumeClick()) {
-                // no-op
             }
             while (ModKeyMappings.FILLET_FISH.consumeClick()) {
-                // no-op
             }
             return;
         }
 
-        // Instant one-tap hotkey handling when playing in-world (no blocking screen open)
         if (mc.screen == null) {
             if (ModKeyMappings.KEEP_SPECIMEN.consumeClick()) {
                 submitDecisionById(activeCard.catchId, CatchDecision.KEEP_SPECIMEN, false);
@@ -266,7 +262,7 @@ public final class CatchDecisionHud {
             buttonsVisible = false;
         }
 
-        PacketDistributor.sendToServer(new C2SCatchDecisionPayload(catchId, decision));
+        ModNetworking.sendToServer(new C2SCatchDecisionPacket(catchId, decision));
 
         Minecraft mc = Minecraft.getInstance();
         if (closeChatIfOpen && mc.screen instanceof ChatScreen) {
@@ -297,19 +293,18 @@ public final class CatchDecisionHud {
         }
     }
 
-    public static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
+    public static void render(ForgeGui gui, PoseStack poseStack, float partialTick, int screenW, int screenH) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null) {
             buttonsVisible = false;
             return;
         }
 
-        float partialTick = deltaTracker.getGameTimeDeltaPartialTick(true);
-        renderBiteHintBanner(graphics, mc.font, partialTick);
-        renderDecisionCard(graphics, mc, partialTick);
+        renderBiteHintBanner(poseStack, mc.font, partialTick, screenW, screenH);
+        renderDecisionCard(poseStack, mc, partialTick, screenW, screenH);
     }
 
-    private static void renderBiteHintBanner(GuiGraphics graphics, Font font, float partialTick) {
+    private static void renderBiteHintBanner(PoseStack poseStack, Font font, float partialTick, int screenW, int screenH) {
         ActiveBiteHint hint = activeBiteHint;
         if (hint == null) {
             return;
@@ -329,8 +324,6 @@ public final class CatchDecisionHud {
         };
         Component text = Component.translatable(key).withStyle(hint.tier.chatFormatting(), ChatFormatting.BOLD);
 
-        int screenW = graphics.guiWidth();
-        int screenH = graphics.guiHeight();
         int textW = font.width(text);
         int x = (screenW - textW) / 2;
         int y = screenH - 72;
@@ -339,12 +332,12 @@ public final class CatchDecisionHud {
         int bgColor = (bgAlpha << 24) | 0x1A130D;
         int borderColor = (alphaInt << 24) | (hint.tier.colorRgb() & 0xFFFFFF);
 
-        graphics.fill(x - 8, y - 4, x + textW + 8, y + font.lineHeight + 4, bgColor);
-        graphics.renderOutline(x - 8, y - 4, textW + 16, font.lineHeight + 8, borderColor);
-        graphics.drawString(font, text, x, y, (alphaInt << 24) | (hint.tier.colorRgb() & 0xFFFFFF), true);
+        GuiComponent.fill(poseStack, x - 8, y - 4, x + textW + 8, y + font.lineHeight + 4, bgColor);
+        drawOutline(poseStack, x - 8, y - 4, textW + 16, font.lineHeight + 8, borderColor);
+        font.drawShadow(poseStack, text, x, y, (alphaInt << 24) | (hint.tier.colorRgb() & 0xFFFFFF));
     }
 
-    private static void renderDecisionCard(GuiGraphics graphics, Minecraft mc, float partialTick) {
+    private static void renderDecisionCard(PoseStack poseStack, Minecraft mc, float partialTick, int screenW, int screenH) {
         ActiveCard card = activeCard;
         if (card == null) {
             buttonsVisible = false;
@@ -352,10 +345,7 @@ public final class CatchDecisionHud {
         }
 
         Font font = mc.font;
-        int screenW = graphics.guiWidth();
-        int screenH = graphics.guiHeight();
 
-        // Prominent Top-Center trophy banner sliding smoothly down into view
         float slideProgress = Mth.clamp((card.ageTicks + partialTick) / 6.0f, 0.0f, 1.0f);
         float easeOut = 1.0f - (1.0f - slideProgress) * (1.0f - slideProgress);
         int targetY = Mth.clamp(screenH / 10, 22, 46);
@@ -368,26 +358,23 @@ public final class CatchDecisionHud {
         int accentRgb = card.data.variant().isFantasy() ? card.data.variant().colorRgb() : tier.colorRgb();
         int accentColor = 0xFF000000 | (accentRgb & 0xFFFFFF);
 
-        // Eye-catching pulsing outer halo + rich dark wooden trophy banner backdrop
         float pulse = 0.55f + 0.45f * Mth.sin((card.ageTicks + partialTick) * 0.25f);
         int haloAlpha = (int) (Mth.clamp(pulse * 150.0f + (card.ageTicks < 20 ? 70.0f : 0.0f), 40.0f, 220.0f));
         int haloColor = (haloAlpha << 24) | (accentRgb & 0xFFFFFF);
 
-        graphics.fill(x - 2, y - 2, x + CARD_WIDTH + 2, y + CARD_HEIGHT + 2, haloColor);
-        graphics.fill(x, y, x + CARD_WIDTH, y + CARD_HEIGHT, 0xEE1A130E);
-        graphics.fill(x, y, x + CARD_WIDTH, y + 3, accentColor);
-        graphics.renderOutline(x, y, CARD_WIDTH, CARD_HEIGHT, accentColor);
+        GuiComponent.fill(poseStack, x - 2, y - 2, x + CARD_WIDTH + 2, y + CARD_HEIGHT + 2, haloColor);
+        GuiComponent.fill(poseStack, x, y, x + CARD_WIDTH, y + CARD_HEIGHT, 0xEE1A130E);
+        GuiComponent.fill(poseStack, x, y, x + CARD_WIDTH, y + 3, accentColor);
+        drawOutline(poseStack, x, y, CARD_WIDTH, CARD_HEIGHT, accentColor);
 
-        // Fish specimen icon frame
         int iconX = x + 10;
         int iconY = y + 11;
-        graphics.fill(iconX - 2, iconY - 2, iconX + 18, iconY + 18, 0xCC2C2118);
-        graphics.renderOutline(iconX - 2, iconY - 2, 20, 20, accentColor);
+        GuiComponent.fill(poseStack, iconX - 2, iconY - 2, iconX + 18, iconY + 18, 0xCC2C2118);
+        drawOutline(poseStack, iconX - 2, iconY - 2, 20, 20, accentColor);
         if (!card.previewStack.isEmpty()) {
-            graphics.renderItem(card.previewStack, iconX, iconY);
+            mc.getItemRenderer().renderAndDecorateFakeItem(card.previewStack, iconX, iconY);
         }
 
-        // Title line: [Tier] [Variant] Fish Name (+ record star)
         int textX = x + 36;
         Component fishName = FishSpecimenItem.resolveFishDisplayName(card.data.sourceItem());
         MutableComponent title = Component.literal("[")
@@ -398,24 +385,22 @@ public final class CatchDecisionHud {
                     .append(Component.literal(" "));
         }
         title.append(fishName.copy().withStyle(ChatFormatting.WHITE));
-        graphics.drawString(font, title, textX, y + 9, 0xFFFFFF, true);
+        font.drawShadow(poseStack, title, textX, y + 9, 0xFFFFFF);
 
         if (card.data.isPersonalRecord()) {
             Component badge = Component.translatable("hud.forthefishking.new_record")
                     .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
             int badgeW = font.width(badge);
-            graphics.drawString(font, badge, x + CARD_WIDTH - badgeW - 8, y + 9, 0xFFAA00, true);
+            font.drawShadow(poseStack, badge, x + CARD_WIDTH - badgeW - 8, y + 9, 0xFFAA00);
         }
 
-        // Measurements line
         Component stats = Component.translatable(
                 "hud.forthefishking.stats_line",
                 card.data.formattedLength(),
                 card.data.formattedWeight()
         ).withStyle(ChatFormatting.GRAY);
-        graphics.drawString(font, stats, textX, y + 22, 0xDCDCDC, false);
+        font.draw(poseStack, stats, textX, y + 22, 0xDCDCDC);
 
-        // Action pills (both instant hotkey AND clickable in chat)
         int btnY = y + 39;
         int btnH = 17;
         int halfW = (CARD_WIDTH - 20) / 2;
@@ -445,15 +430,14 @@ public final class CatchDecisionHud {
                 : Component.translatable("hud.forthefishking.action.keep_btn_key", keepKeyName);
         Component filletLabel = Component.translatable("hud.forthefishking.action.fillet_btn");
 
-        graphics.fill(keepX, btnY, keepX + halfW, btnY + btnH, hoverKeep ? 0xF03E8547 : 0xDD285930);
-        graphics.renderOutline(keepX, btnY, halfW, btnH, hoverKeep ? 0xFF9BFFAA : 0xFF69D47A);
-        graphics.drawCenteredString(font, keepLabel, keepX + halfW / 2, btnY + 4, 0xF0FFF0);
+        GuiComponent.fill(poseStack, keepX, btnY, keepX + halfW, btnY + btnH, hoverKeep ? 0xF03E8547 : 0xDD285930);
+        drawOutline(poseStack, keepX, btnY, halfW, btnH, hoverKeep ? 0xFF9BFFAA : 0xFF69D47A);
+        GuiComponent.drawCenteredString(poseStack, font, keepLabel, keepX + halfW / 2, btnY + 4, 0xF0FFF0);
 
-        graphics.fill(filletX, btnY, filletX + halfW, btnY + btnH, hoverFillet ? 0xF054545E : 0xCC33333A);
-        graphics.renderOutline(filletX, btnY, halfW, btnH, hoverFillet ? 0xFFC0C0D0 : 0xFF7A7A88);
-        graphics.drawCenteredString(font, filletLabel, filletX + halfW / 2, btnY + 4, 0xDCDCE4);
+        GuiComponent.fill(poseStack, filletX, btnY, filletX + halfW, btnY + btnH, hoverFillet ? 0xF054545E : 0xCC33333A);
+        drawOutline(poseStack, filletX, btnY, halfW, btnH, hoverFillet ? 0xFFC0C0D0 : 0xFF7A7A88);
+        GuiComponent.drawCenteredString(poseStack, font, filletLabel, filletX + halfW / 2, btnY + 4, 0xDCDCE4);
 
-        // Hotkey guidance + countdown bar
         float fraction = Mth.clamp((card.remainingTicks - partialTick) / (float) card.totalTicks, 0.0f, 1.0f);
         int secondsLeft = Math.max(1, (int) Math.ceil(card.remainingTicks / 20.0));
         Component timerText;
@@ -467,7 +451,7 @@ public final class CatchDecisionHud {
             timerText = Component.translatable("hud.forthefishking.timeout_hint", secondsLeft)
                     .withStyle(ChatFormatting.GRAY);
         }
-        graphics.drawCenteredString(font, timerText, x + CARD_WIDTH / 2, y + 60, 0xCCCCCC);
+        GuiComponent.drawCenteredString(poseStack, font, timerText, x + CARD_WIDTH / 2, y + 60, 0xCCCCCC);
 
         int barX = x + 3;
         int barY = y + CARD_HEIGHT - 4;
@@ -475,10 +459,17 @@ public final class CatchDecisionHud {
         int barFillW = Math.max(0, Math.round(barTotalW * fraction));
         int barColor = fraction < 0.25f ? 0xFFE05252 : (tier.isFishKing() ? 0xFFFFC83D : 0xFF69D47A);
 
-        graphics.fill(barX, barY, barX + barTotalW, barY + 3, 0x99101010);
+        GuiComponent.fill(poseStack, barX, barY, barX + barTotalW, barY + 3, 0x99101010);
         if (barFillW > 0) {
-            graphics.fill(barX, barY, barX + barFillW, barY + 3, barColor);
+            GuiComponent.fill(poseStack, barX, barY, barX + barFillW, barY + 3, barColor);
         }
+    }
+
+    static void drawOutline(PoseStack poseStack, int x, int y, int width, int height, int color) {
+        GuiComponent.fill(poseStack, x, y, x + width, y + 1, color);
+        GuiComponent.fill(poseStack, x, y + height - 1, x + width, y + height, color);
+        GuiComponent.fill(poseStack, x, y + 1, x + 1, y + height - 1, color);
+        GuiComponent.fill(poseStack, x + width - 1, y + 1, x + width, y + height - 1, color);
     }
 
     private static boolean isInside(double mx, double my, int x, int y, int w, int h) {

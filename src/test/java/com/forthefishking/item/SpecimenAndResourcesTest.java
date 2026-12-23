@@ -43,7 +43,6 @@ class SpecimenAndResourcesTest {
 
     @Test
     void allModelsTexturesVanillaSpecsAndCrossModCompatPacksCrossValidate() throws IOException {
-        // 1. Validate 4 vanilla fish_specs + sample specs across all 7 supported cross-mod ecosystems
         List<String> specsToCheck = List.of(
                 "data/forthefishking/forthefishking/fish_specs/minecraft/cod.json",
                 "data/forthefishking/forthefishking/fish_specs/minecraft/salmon.json",
@@ -65,63 +64,61 @@ class SpecimenAndResourcesTest {
             validateFishSpecAndModel(path);
         }
 
-        // 2. Validate ALL 8 mount plaque 3D models & textures + front-facing item displays + 5 universal templates
         for (MountMaterial mat : MountMaterial.values()) {
-            verifySpecimenModelAndTexture(ResourceLocation.parse(mat.modelPath()));
+            verifySpecimenModelAndTexture(mat.modelLocation());
             JsonObject itemModel = loadClasspathJson("assets/forthefishking/models/item/" + mat.itemId() + ".json")
                     .getAsJsonObject();
-            assertEquals("front", itemModel.get("gui_light").getAsString(),
-                    "Mount item must be front-lit in GUI: " + mat.itemId());
+            assertEquals("front", itemModel.get("gui_light").getAsString());
             float guiYaw = itemModel.getAsJsonObject("display")
                     .getAsJsonObject("gui").getAsJsonArray("rotation").get(1).getAsFloat();
-            assertTrue(Math.abs(guiYaw) <= 45.0f,
-                    "Mount item GUI must face front (+Z), not back (180 deg): " + mat.itemId() + " yaw=" + guiYaw);
-            assertNotNull(loadClasspathJson("data/forthefishking/recipe/" + mat.itemId() + ".json"));
+            assertTrue(Math.abs(guiYaw) <= 45.0f);
+            JsonObject recipe = loadClasspathJson("data/forthefishking/recipes/" + mat.itemId() + ".json").getAsJsonObject();
+            assertTrue(recipe.getAsJsonObject("result").has("item"), "1.19.2 recipe must use result.item: " + mat.itemId());
         }
 
         List<ResourceLocation> core3dModels = List.of(
-                ResourceLocation.fromNamespaceAndPath("forthefishking", "specimen/gilded_king_mount_base"),
-                ResourceLocation.fromNamespaceAndPath("forthefishking", "specimen/gilded_king_crown"),
-                ResourceLocation.fromNamespaceAndPath("forthefishking", "specimen/template_streamlined"),
-                ResourceLocation.fromNamespaceAndPath("forthefishking", "specimen/template_slender"),
-                ResourceLocation.fromNamespaceAndPath("forthefishking", "specimen/template_deep_bodied"),
-                ResourceLocation.fromNamespaceAndPath("forthefishking", "specimen/template_bottom_dweller"),
-                ResourceLocation.fromNamespaceAndPath("forthefishking", "specimen/template_apex_giant")
+                new ResourceLocation("forthefishking", "specimen/gilded_king_mount_base"),
+                new ResourceLocation("forthefishking", "specimen/gilded_king_crown"),
+                new ResourceLocation("forthefishking", "specimen/template_streamlined"),
+                new ResourceLocation("forthefishking", "specimen/template_slender"),
+                new ResourceLocation("forthefishking", "specimen/template_deep_bodied"),
+                new ResourceLocation("forthefishking", "specimen/template_bottom_dweller"),
+                new ResourceLocation("forthefishking", "specimen/template_apex_giant")
         );
         for (ResourceLocation modelId : core3dModels) {
             verifySpecimenModelAndTexture(modelId);
         }
 
-        // Validate Phase 3 progression items (journal, baits, specimen case) icons, models & recipes
         for (String itemId : List.of("fishing_journal", "trophy_bait", "fish_king_bait", "specimen_case")) {
             assertNotNull(loadClasspathJson("assets/forthefishking/models/item/" + itemId + ".json"));
             verifyPng("assets/forthefishking/textures/item/" + itemId + ".png");
-            assertNotNull(loadClasspathJson("data/forthefishking/recipe/" + itemId + ".json"));
+            JsonObject recipe = loadClasspathJson("data/forthefishking/recipes/" + itemId + ".json").getAsJsonObject();
+            assertTrue(recipe.getAsJsonObject("result").has("item"), "1.19.2 recipe must use result.item: " + itemId);
         }
 
-        // 3. Validate core resources
         List<String> otherJson = List.of(
-                "data/forthefishking/tags/item/specimen_fish.json",
-                "data/forthefishking/tags/item/specimen_blacklist.json",
-                "data/forthefishking/recipe/oak_specimen_mount.json",
-                "assets/minecraft/atlases/blocks.json",
+                "data/forthefishking/tags/items/specimen_fish.json",
+                "data/forthefishking/tags/items/specimen_blacklist.json",
+                "data/forthefishking/recipes/oak_specimen_mount.json",
                 "assets/forthefishking/models/item/oak_specimen_mount.json",
                 "assets/forthefishking/models/item/fish_specimen.json",
                 "assets/forthefishking/sounds.json",
                 "assets/forthefishking/lang/zh_cn.json",
                 "assets/forthefishking/lang/en_us.json",
-                "forthefishking.mixins.json"
+                "forthefishking.mixins.json",
+                "pack.mcmeta"
         );
         for (String path : otherJson) {
             assertNotNull(loadClasspathJson(path), "Failed to parse " + path);
         }
+        verifyPng("logo.png");
     }
 
     private static void validateFishSpecAndModel(String specPath) throws IOException {
         JsonElement parsed = loadClasspathJson(specPath);
-        FishSpec spec = FishSpec.CODEC.parse(JsonOps.INSTANCE, parsed).getOrThrow();
-        assertTrue(spec.minLengthCm() < spec.avgLengthCm() && spec.avgLengthCm() < spec.maxLengthCm(),
-                "Invalid fish length bounds in " + specPath);
+        FishSpec spec = FishSpec.CODEC.parse(JsonOps.INSTANCE, parsed)
+                .getOrThrow(false, msg -> { throw new AssertionError(msg); });
+        assertTrue(spec.minLengthCm() < spec.avgLengthCm() && spec.avgLengthCm() < spec.maxLengthCm());
         if (spec.model().isPresent()) {
             verifySpecimenModelAndTexture(spec.model().get());
         }
@@ -132,29 +129,27 @@ class SpecimenAndResourcesTest {
         JsonObject modelObj = loadClasspathJson(modelPath).getAsJsonObject();
 
         if (!modelObj.has("elements")) {
-            assertTrue(modelObj.has("parent"), "Model missing both elements and parent: " + modelPath);
-            ResourceLocation parentId = ResourceLocation.parse(modelObj.get("parent").getAsString());
+            assertTrue(modelObj.has("parent"));
+            ResourceLocation parentId = new ResourceLocation(modelObj.get("parent").getAsString());
             String parentPath = "assets/" + parentId.getNamespace() + "/models/" + parentId.getPath() + ".json";
             JsonObject parentObj = loadClasspathJson(parentPath).getAsJsonObject();
-            assertTrue(parentObj.has("elements") && parentObj.getAsJsonArray("elements").size() > 0,
-                    "Parent template missing Blockbench geometry elements: " + parentPath);
+            assertTrue(parentObj.has("elements") && parentObj.getAsJsonArray("elements").size() > 0);
         } else {
-            assertTrue(modelObj.getAsJsonArray("elements").size() > 0, "Empty elements in " + modelPath);
+            assertTrue(modelObj.getAsJsonArray("elements").size() > 0);
         }
 
-        assertTrue(modelObj.has("textures"), "Model missing textures block: " + modelPath);
-
+        assertTrue(modelObj.has("textures"));
         JsonObject textures = modelObj.getAsJsonObject("textures");
-        assertTrue(textures.has("0"), "Model missing texture #0: " + modelPath);
-        ResourceLocation texId = ResourceLocation.parse(textures.get("0").getAsString());
+        assertTrue(textures.has("0"));
+        ResourceLocation texId = new ResourceLocation(textures.get("0").getAsString());
         verifyPng("assets/" + texId.getNamespace() + "/textures/" + texId.getPath() + ".png");
     }
 
     private static void verifyPng(String pngPath) throws IOException {
         try (InputStream png = SpecimenAndResourcesTest.class.getClassLoader().getResourceAsStream(pngPath)) {
-            assertNotNull(png, "Missing texture PNG: " + pngPath);
+            assertNotNull(png, "Missing PNG: " + pngPath);
             byte[] header = png.readNBytes(8);
-            assertEquals(8, header.length, "Truncated PNG: " + pngPath);
+            assertEquals(8, header.length);
             assertEquals((byte) 0x89, header[0]);
             assertEquals((byte) 0x50, header[1]);
             assertEquals((byte) 0x4E, header[2]);

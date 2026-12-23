@@ -1,0 +1,18 @@
+{
+    "type":  "minecraft:crafting_shapeless",
+    "ingredients":  [
+                        {
+                            "tag":  "minecraft:fishes"
+                        },
+                        {
+                            "item":  "minecraft:glow_ink_sac"
+                        },
+                        {
+                            "item":  "minecraft:sweet_berries"
+                        }
+                    ],
+    "result":  {
+                   "item":  "forthefishking:trophy_bait",
+                   "count":  4
+               }
+}

@@ -17,12 +17,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 
-/**
- * Server-authoritative anti-duplication state machine for pending fish catch decisions.
- * Every pending catch has a one-time {@code catchId} bound to the catching player's UUID.
- * Records are removed atomically before item delivery, and automatically fall back to filleting
- * on timeout, disconnect, death, or recast.
- */
 public final class PendingCatchManager {
     public static final PendingCatchManager INSTANCE = new PendingCatchManager();
 
@@ -47,10 +41,6 @@ public final class PendingCatchManager {
         return pendingByPlayer.size();
     }
 
-    /**
-     * Registers a new pending catch for the player and dispatches it to the client.
-     * Any previous unresolved pending catch for the same player is immediately settled as {@link CatchDecision#FILLET}.
-     */
     public PendingCatch registerPendingCatch(ServerPlayer player, ItemStack rawFish, SpecimenData data, long currentServerTick) {
         int timeoutSeconds = ModServerConfig.PENDING_CATCH_TIMEOUT_SECONDS.get();
         int timeoutTicks = Math.max(20, timeoutSeconds * 20);
@@ -74,16 +64,10 @@ public final class PendingCatchManager {
         return created;
     }
 
-    /**
-     * Pure state-table insertion (returns any previously active pending catch for the same player).
-     */
     PendingCatch putPending(PendingCatch pending) {
         return pendingByPlayer.put(pending.playerUuid(), pending);
     }
 
-    /**
-     * Atomically consumes a pending catch if and only if both player UUID and one-time {@code catchId} match.
-     */
     Optional<PendingCatch> consumeMatching(UUID playerUuid, UUID catchId) {
         PendingCatch[] consumed = new PendingCatch[1];
         pendingByPlayer.computeIfPresent(playerUuid, (uuid, existing) -> {
@@ -96,9 +80,6 @@ public final class PendingCatchManager {
         return Optional.ofNullable(consumed[0]);
     }
 
-    /**
-     * Collects and atomically removes all expired pending catches at {@code currentServerTick}.
-     */
     List<PendingCatch> drainExpired(long currentServerTick) {
         List<PendingCatch> expired = new ArrayList<>();
         for (Map.Entry<UUID, PendingCatch> entry : pendingByPlayer.entrySet()) {
@@ -112,9 +93,6 @@ public final class PendingCatchManager {
         return expired;
     }
 
-    /**
-     * Handles a client decision packet securely. Rejects duplicate, expired, or forged catch IDs.
-     */
     public boolean resolveDecision(ServerPlayer player, UUID catchId, CatchDecision decision) {
         Optional<PendingCatch> consumedOpt = consumeMatching(player.getUUID(), catchId);
         if (consumedOpt.isEmpty()) {
@@ -132,9 +110,6 @@ public final class PendingCatchManager {
         return true;
     }
 
-    /**
-     * Immediately settles a player's active pending catch into the safe default (stackable raw fish).
-     */
     public boolean settleFallback(ServerPlayer player, boolean forceDropAtFeet) {
         PendingCatch removed = pendingByPlayer.remove(player.getUUID());
         if (removed == null) {
@@ -145,7 +120,7 @@ public final class PendingCatchManager {
     }
 
     public void tick(MinecraftServer server) {
-        if (pendingByPlayer.isEmpty()) {
+        if (server == null || pendingByPlayer.isEmpty()) {
             return;
         }
         long currentTick = server.getTickCount();
@@ -158,10 +133,6 @@ public final class PendingCatchManager {
         }
     }
 
-    /**
-     * Gracefully settles every unresolved pending catch for online players before server shutdown
-     * so no caught fish is ever lost during restarts.
-     */
     public void settleAllOnlineAndClear(MinecraftServer server) {
         if (server != null && !pendingByPlayer.isEmpty()) {
             for (UUID playerUuid : List.copyOf(pendingByPlayer.keySet())) {
@@ -183,9 +154,9 @@ public final class PendingCatchManager {
             return;
         }
         if (forceDropAtFeet) {
-            ItemEntity drop = new ItemEntity(player.level(), player.getX(), player.getY() + 0.25, player.getZ(), stack);
+            ItemEntity drop = new ItemEntity(player.level, player.getX(), player.getY() + 0.25, player.getZ(), stack);
             drop.setDefaultPickUpDelay();
-            player.level().addFreshEntity(drop);
+            player.level.addFreshEntity(drop);
             return;
         }
         boolean added = player.getInventory().add(stack);
