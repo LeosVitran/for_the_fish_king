@@ -20,6 +20,18 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> FISH_KING_FANFARE =
             registerVariable("fishing.fish_king_fanfare");
 
+    public static final RegistryObject<SoundEvent> REEL_CLICK =
+            registerVariable("fishing.reel_click");
+
+    public static final RegistryObject<SoundEvent> LINE_STRAIN =
+            registerVariable("fishing.line_strain");
+
+    public static final RegistryObject<SoundEvent> LINE_SNAP =
+            registerVariable("fishing.line_snap");
+
+    public static final RegistryObject<SoundEvent> FISH_THRASH =
+            registerVariable("fishing.fish_thrash");
+
     private ModSounds() {}
 
     private static RegistryObject<SoundEvent> registerVariable(String name) {

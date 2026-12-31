@@ -26,6 +26,8 @@ public final class ModCreativeTabs {
                     .displayItems((parameters, output) -> {
                         output.accept(ModItems.FISHING_JOURNAL.get());
                         output.accept(ModItems.SPECIMEN_CASE.get());
+                        output.accept(ModItems.EMPTY_LIVE_FISH_BAG.get());
+                        output.accept(ModItems.AQUARIUM_CONTROLLER.get());
                         output.accept(ModItems.TROPHY_BAIT.get());
                         output.accept(ModItems.FISH_KING_BAIT.get());
 

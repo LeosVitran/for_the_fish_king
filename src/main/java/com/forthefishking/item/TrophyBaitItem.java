@@ -8,13 +8,15 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.level.Level;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+/**
+ * Consumable trophy fishing bait automatically used from offhand or inventory when reeling in a fish.
+ * Never wasted on missed bites or junk catches.
+ */
 public class TrophyBaitItem extends Item {
     private final double luckBonus;
     private final boolean foil;
@@ -37,7 +39,7 @@ public class TrophyBaitItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+    public void appendHoverText(ItemStack stack, net.minecraft.world.level.Level level, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("tooltip.forthefishking.bait.bonus",
                 String.format(Locale.ROOT, "+%.1f", luckBonus))
                 .withStyle(foil ? ChatFormatting.GOLD : ChatFormatting.AQUA));
@@ -45,6 +47,9 @@ public class TrophyBaitItem extends Item {
                 .withStyle(ChatFormatting.GRAY));
     }
 
+    /**
+     * Finds the strongest bait available to the player (offhand takes priority, otherwise highest bonus in inventory).
+     */
     public static Optional<BaitMatch> findBestBait(Player player) {
         if (player == null) {
             return Optional.empty();
@@ -67,15 +72,20 @@ public class TrophyBaitItem extends Item {
         return Optional.ofNullable(best);
     }
 
-    public static double consumeBestBait(ServerPlayer player) {
-        Optional<BaitMatch> matchOpt = findBestBait(player);
-        if (matchOpt.isEmpty()) {
-            return 0.0;
+    /**
+     * Consumes 1 unit of the active bait (unless Creative mode) when a fish is landed and returns its luck bonus.
+     */
+    public static double consumeSelectedBait(ServerPlayer player, TrophyBaitItem selected) {
+        if (selected == null) return 0;
+        Inventory inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack stack = inv.getItem(i);
+            if (!stack.isEmpty() && stack.is(selected)) {
+                if (!player.getAbilities().instabuild) stack.shrink(1);
+                return selected.luckBonus();
+            }
         }
-        BaitMatch match = matchOpt.get();
-        if (!player.getAbilities().instabuild) {
-            match.stack().shrink(1);
-        }
-        return match.bait().luckBonus();
+        // No substitution. A removed bait grants neither size nor variant bonuses.
+        return 0;
     }
 }

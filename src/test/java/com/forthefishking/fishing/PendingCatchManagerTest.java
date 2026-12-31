@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalDouble;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -16,9 +15,9 @@ class PendingCatchManagerTest {
 
     private static SpecimenData sampleSpecimen() {
         return new SpecimenData(
-                new ResourceLocation("minecraft", "cod"),
+                new ResourceLocation("cod"),
                 118.5f, 17450.0f, FishTier.FISH_KING, "LeosVitran", 10L,
-                new ResourceLocation("minecraft", "ocean"), true
+                new ResourceLocation("ocean"), true
         );
     }
 
@@ -32,17 +31,21 @@ class PendingCatchManagerTest {
         PendingCatch pending = new PendingCatch(catchId, playerA, null, sampleSpecimen(), 100L, 260L, 160);
         assertNull(manager.putPending(pending));
 
+        // Wrong player UUID cannot steal/consume Player A's catch
         assertTrue(manager.consumeMatching(playerB, catchId).isEmpty());
         assertTrue(manager.hasPending(playerA));
 
+        // Wrong catchId is rejected without removing active record
         assertTrue(manager.consumeMatching(playerA, UUID.randomUUID()).isEmpty());
         assertTrue(manager.hasPending(playerA));
 
+        // Valid one-time token consumes atomically
         Optional<PendingCatch> first = manager.consumeMatching(playerA, catchId);
         assertTrue(first.isPresent());
         assertEquals(catchId, first.get().catchId());
         assertFalse(manager.hasPending(playerA));
 
+        // Duplicate replay packet is rejected
         assertTrue(manager.consumeMatching(playerA, catchId).isEmpty());
     }
 
@@ -74,6 +77,7 @@ class PendingCatchManagerTest {
         assertNotNull(replaced);
         assertEquals(first.catchId(), replaced.catchId());
 
+        // First catchId is now invalidated; only second is active
         assertTrue(manager.consumeMatching(player, first.catchId()).isEmpty());
         assertTrue(manager.consumeMatching(player, second.catchId()).isPresent());
     }
@@ -81,16 +85,13 @@ class PendingCatchManagerTest {
     @Test
     void biteHintTrackerConsumesOncePerHook() {
         BiteHintTracker tracker = new BiteHintTracker();
-        tracker.recordPreRoll(77, 0.992, FishTier.FISH_KING, 1000L);
+        CatchRoll first = tracker.getOrCreate(77, null, 2);
+        assertSame(first, tracker.getOrCreate(77, null, 0));
+        assertSame(first, tracker.take(77, null));
+        assertNotSame(first, tracker.take(77, null));
 
-        OptionalDouble first = tracker.consumePercentileForHook(77);
-        assertTrue(first.isPresent());
-        assertEquals(0.992, first.getAsDouble(), 1e-6);
-
-        assertTrue(tracker.consumePercentileForHook(77).isEmpty());
-
-        tracker.recordPreRoll(88, 0.85, FishTier.LARGE, 1020L);
+        CatchRoll discarded = tracker.getOrCreate(88, null, 0);
         tracker.clearForHook(88);
-        assertTrue(tracker.consumePercentileForHook(88).isEmpty());
+        assertNotSame(discarded, tracker.take(88, null));
     }
 }

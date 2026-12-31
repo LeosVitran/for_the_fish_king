@@ -1,6 +1,5 @@
 {
   "required": true,
-  "minVersion": "0.8",
   "package": "com.forthefishking.mixin",
   "compatibilityLevel": "JAVA_17",
   "refmap": "forthefishking.refmap.json",
@@ -9,8 +8,15 @@
     "EntityTrophyAccessor",
     "MobBucketItemAccessor"
   ],
-  "client": [],
+  "client": [
+    "client.EntityRenderDispatcherAccessor",
+    "client.FishingHookRendererMixin",
+    "client.ItemInHandRendererMixin",
+    "client.HumanoidModelMixin",
+    "client.ItemInHandLayerMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
-  }
+  },
+  "minVersion": "0.8"
 }

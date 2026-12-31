@@ -2,7 +2,6 @@ package com.forthefishking.core;
 
 import com.mojang.serialization.Codec;
 import net.minecraft.ChatFormatting;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.StringRepresentable;
@@ -12,6 +11,14 @@ import java.util.Random;
 /**
  * Universal coloration & morph system applying to EVERY caught vanilla and modded fish
  * without touching any mod's loot tables.
+ * <p>
+ * Organized into 3 clear tiers:
+ * <ul>
+ *   <li><b>Everyday Natural Colorations (~77% + ~10% Original)</b>: Silver, Azure, Verdant, Amber, Coral, Indigo, Bronze
+ *       — gives virtually every caught fish distinct natural hues on both inventory icons and 3D wall mounts.</li>
+ *   <li><b>Rare Realistic Morphs (~12.5% base)</b>: Plump, Slender, Crimson, Albino, Melanistic, Golden.</li>
+ *   <li><b>Ultra-Rare Fantasy Morphs (~0.50% base, ~1 in 200)</b>: Starlight, Abyssal, Celestial.</li>
+ * </ul>
  */
 public enum FishVariant implements StringRepresentable {
     NORMAL(
@@ -21,7 +28,7 @@ public enum FishVariant implements StringRepresentable {
             0xD8D8D8, ChatFormatting.WHITE
     ),
 
-    // Everyday Natural Colorations
+    // ---- Everyday Natural Colorations (常见自然色系：几乎每条普通鱼都有独特色泽) ----
     SILVER(
             "silver", Category.COMMON_COLOR, 0.120,
             1.00f, 1.00f, 1.00f,
@@ -65,7 +72,7 @@ public enum FishVariant implements StringRepresentable {
             0xC98856, ChatFormatting.GOLD
     ),
 
-    // Rare Realistic Morphs
+    // ---- Rare Realistic Morphs (稀有写实品相：自然异色与体型变种) ----
     PLUMP(
             "plump", Category.REALISTIC, 0.028,
             1.20f, 1.16f, 1.18f,
@@ -103,7 +110,7 @@ public enum FishVariant implements StringRepresentable {
             0xFFD24C, ChatFormatting.YELLOW
     ),
 
-    // Ultra-Rare Fantasy Morphs
+    // ---- Ultra-Rare Fantasy Morphs (极稀有奇幻异变：全服珍品) ----
     STARLIGHT(
             "starlight", Category.FANTASY, 0.0024,
             1.08f, 1.02f, 1.02f,
@@ -205,6 +212,9 @@ public enum FishVariant implements StringRepresentable {
         return category == Category.FANTASY;
     }
 
+    /**
+     * Returns {@code true} for Rare Realistic morphs and Ultra-Rare Fantasy morphs (excludes everyday colors).
+     */
     public boolean isRareMorph() {
         return category == Category.REALISTIC || category == Category.FANTASY;
     }
@@ -250,7 +260,7 @@ public enum FishVariant implements StringRepresentable {
     }
 
     public boolean hasAmbientParticles() {
-        return isFantasy();
+        return hasVisualTint();
     }
 
     public int colorRgb() {
@@ -273,12 +283,11 @@ public enum FishVariant implements StringRepresentable {
         return base.withStyle(chatFormatting);
     }
 
-    public void toNetwork(FriendlyByteBuf buf) {
-        buf.writeEnum(this);
-    }
-
-    public static FishVariant fromNetwork(FriendlyByteBuf buf) {
-        return buf.readEnum(FishVariant.class);
+    public MutableComponent shortBadge() {
+        if (!isVariant()) {
+            return Component.empty();
+        }
+        return displayName();
     }
 
     public static FishVariant byName(String name) {
@@ -293,6 +302,15 @@ public enum FishVariant implements StringRepresentable {
         return NORMAL;
     }
 
+    /**
+     * Rolls a coloration/morph for every caught fish with bounded luck scaling:
+     * <ul>
+     *   <li>Ultra-rare Fantasy morphs: ~0.50% base (1 in 200), gently rising up to ~1.06% at high luck.</li>
+     *   <li>Rare Realistic morphs: ~12.5% base, gently rising up to ~18.5% at high luck.</li>
+     *   <li>Everyday Natural Colorations (7 hues): ~77.0% base — gives almost every caught fish a distinct natural color!</li>
+     *   <li>Original Palette ({@link #NORMAL}): remaining ~10.0%.</li>
+     * </ul>
+     */
     public static FishVariant roll(Random random, double totalLuck) {
         double clampedLuck = Math.max(0.0, Math.min(8.0, totalLuck));
         double fantasyMultiplier = 1.0 + 0.14 * clampedLuck;
@@ -315,8 +333,9 @@ public enum FishVariant implements StringRepresentable {
             }
         }
 
+        // Scale common colors cleanly into the remaining pool while keeping ~10% original palette
         double remainingForCommonAndNormal = Math.max(0.0, 1.0 - cumulative);
-        double commonBudget = remainingForCommonAndNormal * 0.885;
+        double commonBudget = remainingForCommonAndNormal * 0.885; // ~77% of all catches at base luck
         double commonTotalWeight = 0.0;
         for (FishVariant v : COMMON_COLOR_VARIANTS) {
             commonTotalWeight += v.baseProbability;
@@ -329,5 +348,13 @@ public enum FishVariant implements StringRepresentable {
         }
 
         return NORMAL;
+    }
+
+    public void toNetwork(net.minecraft.network.FriendlyByteBuf buf) {
+        buf.writeEnum(this);
+    }
+
+    public static FishVariant fromNetwork(net.minecraft.network.FriendlyByteBuf buf) {
+        return buf.readEnum(FishVariant.class);
     }
 }

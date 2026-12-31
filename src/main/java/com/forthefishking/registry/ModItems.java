@@ -2,11 +2,14 @@ package com.forthefishking.registry;
 
 import com.forthefishking.ForTheFishKing;
 import com.forthefishking.core.MountMaterial;
+import com.forthefishking.item.EmptyLiveFishBagItem;
 import com.forthefishking.item.FishSpecimenItem;
 import com.forthefishking.item.FishingJournalItem;
+import com.forthefishking.item.LiveFishBagItem;
 import com.forthefishking.item.SpecimenCaseItem;
 import com.forthefishking.item.SpecimenMountItem;
 import com.forthefishking.item.TrophyBaitItem;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
@@ -50,6 +53,13 @@ public final class ModItems {
 
     public static final RegistryObject<SpecimenCaseItem> SPECIMEN_CASE =
             ITEMS.register("specimen_case", () -> new SpecimenCaseItem(new Item.Properties()));
+
+    public static final RegistryObject<BlockItem> AQUARIUM_CONTROLLER =
+            ITEMS.register("aquarium_controller", () -> new BlockItem(ModBlocks.AQUARIUM_CONTROLLER.get(), new Item.Properties()));
+    public static final RegistryObject<EmptyLiveFishBagItem> EMPTY_LIVE_FISH_BAG =
+            ITEMS.register("empty_live_fish_bag", () -> new EmptyLiveFishBagItem(new Item.Properties()));
+    public static final RegistryObject<LiveFishBagItem> LIVE_FISH_BAG =
+            ITEMS.register("live_fish_bag", () -> new LiveFishBagItem(new Item.Properties()));
 
     private ModItems() {}
 

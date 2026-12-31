@@ -4,7 +4,8 @@ import net.minecraft.network.FriendlyByteBuf;
 
 public enum CatchDecision {
     KEEP_SPECIMEN,
-    FILLET;
+    FILLET,
+    KEEP_LIVE;
 
     public void toNetwork(FriendlyByteBuf buf) {
         buf.writeEnum(this);

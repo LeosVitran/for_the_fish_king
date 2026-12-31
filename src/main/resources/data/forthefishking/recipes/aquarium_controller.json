@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CIC",
+    "GBG",
+    "CPC"
+  ],
+  "key": {
+    "C": { "item": "minecraft:copper_ingot" },
+    "I": { "item": "minecraft:iron_ingot" },
+    "G": { "item": "minecraft:glass" },
+    "B": { "item": "minecraft:water_bucket" },
+    "P": { "item": "minecraft:prismarine_shard" }
+  },
+  "result": {
+    "item": "forthefishking:aquarium_controller",
+    "count": 1
+  }
+}
