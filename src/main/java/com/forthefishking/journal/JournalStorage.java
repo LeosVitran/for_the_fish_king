@@ -1,14 +1,18 @@
 package com.forthefishking.journal;
 
+import com.forthefishking.core.SpecimenData;
+import com.forthefishking.network.ModNetworking;
+import com.forthefishking.network.S2CSyncJournalPacket;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
+import java.util.Map;
 import java.util.function.BiConsumer;
 
 /**
- * 1.19.2 Forge persistent player journal storage backed by {@link Player#PERSISTED_NBT_TAG}
+ * Forge persistent player journal storage backed by {@link Player#PERSISTED_NBT_TAG}
  * (preserved across death via {@code PlayerEvent.Clone}) with automatic server-to-client sync.
  */
 public final class JournalStorage {
@@ -34,15 +38,22 @@ public final class JournalStorage {
         return FishingJournalData.fromTag(persistent.getCompound(KEY_JOURNAL));
     }
 
-    public static void setServerJournal(ServerPlayer player, FishingJournalData data) {
-        if (player == null || data == null) {
-            return;
-        }
+    /** The persisted compound is keyed by species, so a catch never needs to decode the whole book. */
+    public static FishingJournalData.RecordOutcome recordCatch(ServerPlayer player, SpecimenData catchData) {
         CompoundTag root = player.getPersistentData();
         CompoundTag persistent = root.getCompound(Player.PERSISTED_NBT_TAG);
-        persistent.put(KEY_JOURNAL, data.toTag());
+        CompoundTag journal = persistent.getCompound(KEY_JOURNAL);
+        var id = catchData.sourceItem();
+        String key = id.toString();
+        FishingJournalData single = journal.contains(key, Tag.TAG_COMPOUND)
+                ? new FishingJournalData(Map.of(id, FishingJournalData.SpeciesRecord.fromTag(journal.getCompound(key))))
+                : FishingJournalData.empty();
+        var result = single.recordCatch(catchData);
+        journal.put(key, result.updated().entries().get(id).toTag());
+        persistent.put(KEY_JOURNAL, journal);
         root.put(Player.PERSISTED_NBT_TAG, persistent);
-        syncDispatcher.accept(player, data);
+        ModNetworking.sendToPlayer(player, new S2CSyncJournalPacket(result.updated(), true));
+        return result;
     }
 
     public static void copyOnClone(Player oldPlayer, Player newPlayer) {

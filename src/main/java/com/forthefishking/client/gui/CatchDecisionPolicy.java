@@ -12,12 +12,32 @@ public final class CatchDecisionPolicy {
     public enum Action {
         PROMPT,
         AUTO_KEEP_SPECIMEN,
+        AUTO_KEEP_LIVE,
         AUTO_FILLET
     }
 
     private CatchDecisionPolicy() {}
 
     public static Action evaluate(ModClientConfig.CatchDecisionMode mode, SpecimenData data) {
+        return evaluate(mode, data, false, false, false);
+    }
+
+    public static Action evaluate(
+            ModClientConfig.CatchDecisionMode mode,
+            SpecimenData data,
+            boolean hasLiveContainer,
+            boolean autoKeepLiveNaturalMorphs,
+            boolean autoKeepLiveFantasyMorphs
+    ) {
+        if (hasLiveContainer) {
+            if (autoKeepLiveFantasyMorphs && data.variant().isFantasy()) {
+                return Action.AUTO_KEEP_LIVE;
+            }
+            if (autoKeepLiveNaturalMorphs && data.variant().isRealistic()) {
+                return Action.AUTO_KEEP_LIVE;
+            }
+        }
+
         return switch (mode) {
             case ALWAYS_PROMPT -> Action.PROMPT;
             case SMART_PROMPT -> {

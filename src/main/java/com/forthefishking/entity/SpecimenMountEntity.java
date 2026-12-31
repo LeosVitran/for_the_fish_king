@@ -6,6 +6,7 @@ import com.forthefishking.core.SpecimenData;
 import com.forthefishking.data.FishSpec;
 import com.forthefishking.data.FishSpecManager;
 import com.forthefishking.item.FishSpecimenItem;
+import com.forthefishking.item.LiveFishBagItem;
 import com.forthefishking.registry.ModEntities;
 import com.forthefishking.registry.ModItems;
 import net.minecraft.core.BlockPos;
@@ -13,6 +14,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -194,6 +196,7 @@ public class SpecimenMountEntity extends HangingEntity {
     public InteractionResult interact(Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
 
+        // 1. Mount a fish specimen onto an empty plaque (or sneak+right-click with a live fish bag to preserve & mount)
         if (!hasSpecimen()) {
             if (held.getItem() instanceof FishSpecimenItem && FishSpecimenItem.getSpecimenData(held).isPresent()) {
                 if (!this.level.isClientSide) {
@@ -206,9 +209,28 @@ public class SpecimenMountEntity extends HangingEntity {
                 }
                 return InteractionResult.sidedSuccess(this.level.isClientSide);
             }
+            if (player.isShiftKeyDown()
+                    && held.getItem() instanceof LiveFishBagItem
+                    && LiveFishBagItem.getSpecimenData(held).isPresent()) {
+                if (!this.level.isClientSide) {
+                    SpecimenData specimenData = LiveFishBagItem.getSpecimenData(held).get();
+                    setSpecimenStack(FishSpecimenItem.createStack(specimenData));
+                    if (!player.getAbilities().instabuild) {
+                        held.shrink(1);
+                        ItemStack emptyBag = new ItemStack(ModItems.EMPTY_LIVE_FISH_BAG.get());
+                        if (!player.getInventory().add(emptyBag)) {
+                            player.drop(emptyBag, false);
+                        }
+                    }
+                    this.playSound(SoundEvents.ITEM_FRAME_ADD_ITEM, 1.0f, 1.0f);
+                    this.gameEvent(GameEvent.BLOCK_CHANGE, player);
+                }
+                return InteractionResult.sidedSuccess(this.level.isClientSide);
+            }
             return InteractionResult.PASS;
         }
 
+        // 2. Sneak + right-click safely pops the mounted specimen back to the player
         if (player.isShiftKeyDown()) {
             if (!this.level.isClientSide) {
                 popSpecimenToPlayer(player);
@@ -216,6 +238,7 @@ public class SpecimenMountEntity extends HangingEntity {
             return InteractionResult.sidedSuccess(this.level.isClientSide);
         }
 
+        // 3. Regular right-click flips fish head direction (left <-> right) for symmetrical trophy walls
         if (!this.level.isClientSide) {
             setFlipped(!isFlipped());
             this.playSound(SoundEvents.ITEM_FRAME_ROTATE_ITEM, 0.85f, 1.0f);
@@ -412,7 +435,7 @@ public class SpecimenMountEntity extends HangingEntity {
     }
 
     @Override
-    public Packet<?> getAddEntityPacket() {
+    public Packet<ClientGamePacketListener> getAddEntityPacket() {
         return new ClientboundAddEntityPacket(this, this.direction.get3DDataValue(), this.pos);
     }
 

@@ -17,7 +17,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.ModelBlockRenderer;
 import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.block.model.ItemTransforms;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -25,24 +24,42 @@ import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.inventory.InventoryMenu;
-import net.minecraft.world.item.Item;
+import net.minecraft.client.renderer.block.model.ItemTransforms;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.client.model.data.ModelData;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * 4-Level Universal Trophy Renderer for {@link SpecimenMountEntity}:
+ * <ol>
+ *   <li><b>Level 1 (Universal 3D Living Entity)</b>: Renders the actual 3D entity model of any fish mod
+ *       (including GeckoLib rigs like BetterVannilaFishes, Nether Depths Upgrade, Hybrid Aquatic, Tide, etc.)
+ *       normalized to unified physical metric length ({@code 100 cm = 1.0 block}).</li>
+ *   <li><b>Level 2 (Dedicated / Template Blockbench 3D Model)</b>: Renders standalone 3D JSON fish models
+ *       or our 5 universal fish templates normalized to the exact same metric length.</li>
+ *   <li><b>Level 3 (External 3D Display Item)</b>: Optional 3D display item override in {@link FishSpec#displayItem()}.</li>
+ *   <li><b>Level 4 (2D Extruded Item Fallback)</b>: Crash-proof fallback for completely unknown items.</li>
+ * </ol>
+ * Also dynamically elevates the Gilded King Royal Crown above the mounted fish's top silhouette so large
+ * Fish Kings never obscure their crown.
+ */
 public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
     private static final Map<ResourceLocation, TrophyEntityRenderer.MeasuredBounds> BAKED_MODEL_BOUNDS =
             new ConcurrentHashMap<>();
     private final ItemRenderer itemRenderer;
+
+    public static void clearCache() {
+        BAKED_MODEL_BOUNDS.clear();
+    }
 
     public SpecimenMountRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -69,6 +86,7 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
         Direction facing = entity.getDirection();
         poseStack.pushPose();
 
+        // Align local +Z pointing outward from the supporting wall (entity origin sits at constant AABB center)
         float yawDeg = switch (facing) {
             case SOUTH -> 0.0f;
             case WEST -> -90.0f;
@@ -77,6 +95,8 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
             default -> 0.0f;
         };
         poseStack.mulPose(Vector3f.YP.rotationDegrees(yawDeg));
+
+        // Shift back by half constant WALL_DEPTH so z=0 is the exact supporting wall surface on all 4 directions
         poseStack.translate(0.0, 0.0, -SpecimenMountBounds.WALL_DEPTH * 0.5);
 
         ModelBlockRenderer blockRenderer = Minecraft.getInstance().getBlockRenderer().getModelRenderer();
@@ -87,6 +107,7 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
         MountMaterial material = entity.getMountMaterial();
         boolean useDynamicCrown = material.isPrestigious() && dataOpt.isPresent();
 
+        // 1. Render 3D wall plaque (when a fish is mounted on Gilded King, use base plaque so crown elevates cleanly above fish)
         ResourceLocation plaqueModelId = useDynamicCrown
                 ? SpecimenModelRegistry.GILDED_KING_MOUNT_BASE_MODEL
                 : material.modelLocation();
@@ -111,6 +132,7 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
             poseStack.popPose();
         }
 
+        // 2. Render mounted fish via the 4-level universal pipeline (unified 100cm = 1.0 block metric ruler + variant morphs)
         TrophyEntityRenderer.RenderedFishExtent fishExtent = null;
         FishSpec resolvedSpec = null;
         float animTime = entity.tickCount + partialTick;
@@ -121,6 +143,7 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
             resolvedSpec = spec;
             float targetBlocks = FishSpec.computeMetricLengthBlocks(data.lengthCm()) * spec.renderScaleMultiplier();
 
+            // Level 1: Universal 3D Living Entity rendering (GeckoLib + Vanilla + Modded entities) within LOD range
             int lodDist = ModClientConfig.ENTITY_TROPHY_LOD_DISTANCE.get();
             double distSqr = this.entityRenderDispatcher.distanceToSqr(entity);
             if (distSqr <= (double) lodDist * (double) lodDist) {
@@ -129,6 +152,7 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
                 );
             }
 
+            // Level 2: Dedicated or template Blockbench 3D JSON model
             if (fishExtent == null && spec.model().isPresent()) {
                 ResourceLocation fishModelId = spec.model().get();
                 BakedModel fish3dModel = SpecimenModelRegistry.getBakedModel(fishModelId);
@@ -142,18 +166,18 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
                 }
             }
 
+            // Level 3: External 3D display item override
             if (fishExtent == null && spec.displayItem().isPresent()) {
-                Item displayItem = ForgeRegistries.ITEMS.getValue(spec.displayItem().get());
-                if (displayItem != null) {
-                    ItemStack displayStack = new ItemStack(displayItem);
-                    if (!displayStack.isEmpty()) {
-                        MultiBufferSource variantBuffer = TintedMultiBufferSource.wrapIfNeeded(bufferSource, variant, animTime);
-                        int fishLight = TintedMultiBufferSource.adjustPackedLight(packedLight, variant);
-                        fishExtent = renderDisplayItem(entity, displayStack, poseStack, variantBuffer, spec, variant, targetBlocks, fishLight, false);
-                    }
+                Optional<ItemStack> displayStackOpt = Registry.ITEM.getOptional(spec.displayItem().get())
+                        .map(ItemStack::new);
+                if (displayStackOpt.isPresent() && !displayStackOpt.get().isEmpty()) {
+                    MultiBufferSource variantBuffer = TintedMultiBufferSource.wrapIfNeeded(bufferSource, variant, animTime);
+                    int fishLight = TintedMultiBufferSource.adjustPackedLight(packedLight, variant);
+                    fishExtent = renderDisplayItem(entity, displayStackOpt.get(), poseStack, variantBuffer, spec, variant, targetBlocks, fishLight, false);
                 }
             }
 
+            // Level 4: Universal 2D extruded item fallback
             if (fishExtent == null) {
                 ItemStack sourceFish = FishSpecimenItem.getSourceItemStack(entity.getSpecimenStack());
                 if (!sourceFish.isEmpty()) {
@@ -164,12 +188,15 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
             }
         }
 
+        // 3. Render elevated Royal Crown above the mounted fish on Gilded King plaques so huge fish never cover it
         if (useDynamicCrown && fishExtent != null) {
             BakedModel crownModel = SpecimenModelRegistry.getBakedModel(SpecimenModelRegistry.GILDED_KING_CROWN_MODEL);
             if (crownModel != null) {
                 boolean isFishKing = dataOpt.get().tier().isFishKing();
                 float yOffset = resolvedSpec != null ? resolvedSpec.yOffset() : 0.0f;
+                // Place crown cleanly above either the top of the plaque (0.24) or the fish's dorsal top
                 float crownBaseY = Math.max(0.24f, fishExtent.halfHeightBlocks() + yOffset + 0.045f);
+                // Bring crown forward in front of wall so it crowns the fish cleanly without z-clipping
                 float crownZ = Mth.clamp(fishExtent.frontZBlocks() * 0.60f, 0.12f, 0.40f);
                 float crownScale = Mth.clamp(0.95f + fishExtent.lengthBlocks() * 0.16f, 1.0f, 1.50f);
                 float royalHover = isFishKing
@@ -180,6 +207,7 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
                 poseStack.translate(0.0, crownBaseY + royalHover, crownZ);
                 poseStack.scale(crownScale, crownScale, crownScale);
                 poseStack.translate(-0.5, 0.0, -0.5);
+                // Re-fetch buffer in case Level 1/3/4 switched RenderTypes
                 VertexConsumer crownConsumer = bufferSource.getBuffer(renderType);
                 blockRenderer.renderModel(
                         poseStack.last(),
@@ -292,6 +320,16 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
         return new TrophyEntityRenderer.RenderedFishExtent(scaleY * 0.34f, fishZ + 0.05f, scale);
     }
 
+    public static TrophyEntityRenderer.MeasuredBounds getOrMeasureBakedModelBounds(
+            ResourceLocation modelId,
+            BakedModel model
+    ) {
+        return BAKED_MODEL_BOUNDS.computeIfAbsent(modelId, id -> measureBakedModelBounds(model));
+    }
+
+    /**
+     * Measures the exact 3D vertex bounding box of a Blockbench {@link BakedModel} once and caches it.
+     */
     private static TrophyEntityRenderer.MeasuredBounds measureBakedModelBounds(BakedModel model) {
         float minX = Float.POSITIVE_INFINITY, maxX = Float.NEGATIVE_INFINITY;
         float minY = Float.POSITIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY;

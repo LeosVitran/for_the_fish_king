@@ -1,6 +1,9 @@
 {
   "replace": false,
   "values": [
+    "forthefishking:fish_specimen",
+    "forthefishking:live_fish_bag",
+    "forthefishking:empty_live_fish_bag",
     "minecraft:cooked_cod",
     "minecraft:cooked_salmon",
     {

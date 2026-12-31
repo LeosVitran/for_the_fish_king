@@ -26,7 +26,39 @@ import java.util.Set;
  * Persistent per-player Fishing Journal recording discovered species, total catches,
  * Fish King counts, discovered realistic/fantasy morph variants, and separate Longest & Heaviest records.
  */
-public record FishingJournalData(Map<ResourceLocation, SpeciesRecord> entries) {
+public final class FishingJournalData {
+    private final Map<ResourceLocation, SpeciesRecord> records;
+    private final Map<ResourceLocation, SpeciesRecord> entries;
+    private int revision;
+
+    public FishingJournalData(Map<ResourceLocation, SpeciesRecord> initial) {
+        records = initial == null ? new HashMap<>() : new HashMap<>(initial);
+        entries = Collections.unmodifiableMap(records);
+    }
+
+    public Map<ResourceLocation, SpeciesRecord> entries() {
+        return entries;
+    }
+
+    public int revision() {
+        return revision;
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof FishingJournalData journal && entries.equals(journal.entries);
+    }
+
+    @Override
+    public int hashCode() {
+        return entries.hashCode();
+    }
+
+    public void merge(FishingJournalData delta) {
+        records.putAll(delta.entries);
+        revision++;
+    }
+
 
     public record SpeciesRecord(
             int catchCount,
@@ -174,9 +206,6 @@ public record FishingJournalData(Map<ResourceLocation, SpeciesRecord> entries) {
             Codec.unboundedMap(ResourceLocation.CODEC, SpeciesRecord.CODEC)
                     .xmap(FishingJournalData::new, FishingJournalData::entries);
 
-    public FishingJournalData {
-        entries = entries == null ? Collections.emptyMap() : Collections.unmodifiableMap(new HashMap<>(entries));
-    }
 
     public static FishingJournalData empty() {
         return new FishingJournalData(Collections.emptyMap());

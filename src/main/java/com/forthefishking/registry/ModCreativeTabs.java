@@ -22,6 +22,8 @@ public final class ModCreativeTabs {
         public void fillItemList(NonNullList<ItemStack> items) {
             items.add(new ItemStack(ModItems.FISHING_JOURNAL.get()));
             items.add(new ItemStack(ModItems.SPECIMEN_CASE.get()));
+            items.add(new ItemStack(ModItems.EMPTY_LIVE_FISH_BAG.get()));
+            items.add(new ItemStack(ModItems.AQUARIUM_CONTROLLER.get()));
             items.add(new ItemStack(ModItems.TROPHY_BAIT.get()));
             items.add(new ItemStack(ModItems.FISH_KING_BAIT.get()));
 

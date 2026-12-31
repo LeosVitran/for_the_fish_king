@@ -31,5 +31,55 @@
         "volume": 1.0
       }
     ]
+  },
+  "fishing.reel_click": {
+    "subtitle": "subtitle.forthefishking.reel_click",
+    "sounds": [
+      {
+        "name": "minecraft:block.wooden_button.click_on",
+        "type": "event",
+        "pitch": 1.65,
+        "volume": 0.45
+      }
+    ]
+  },
+  "fishing.line_strain": {
+    "subtitle": "subtitle.forthefishking.line_strain",
+    "sounds": [
+      {
+        "name": "minecraft:item.crossbow.loading_middle",
+        "type": "event",
+        "pitch": 1.35,
+        "volume": 0.6
+      }
+    ]
+  },
+  "fishing.line_snap": {
+    "subtitle": "subtitle.forthefishking.line_snap",
+    "sounds": [
+      {
+        "name": "minecraft:entity.leash_knot.break",
+        "type": "event",
+        "pitch": 1.25,
+        "volume": 1.0
+      },
+      {
+        "name": "minecraft:entity.item.break",
+        "type": "event",
+        "pitch": 1.45,
+        "volume": 0.75
+      }
+    ]
+  },
+  "fishing.fish_thrash": {
+    "subtitle": "subtitle.forthefishking.fish_thrash",
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.splash.high_speed",
+        "type": "event",
+        "pitch": 0.8,
+        "volume": 1.0
+      }
+    ]
   }
 }

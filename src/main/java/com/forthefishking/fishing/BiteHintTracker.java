@@ -2,7 +2,6 @@ package com.forthefishking.fishing;
 
 import com.forthefishking.config.ModServerConfig;
 import com.forthefishking.core.FishTier;
-import com.forthefishking.item.TrophyBaitItem;
 import com.forthefishking.registry.ModSounds;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -13,19 +12,20 @@ import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Map;
-import java.util.OptionalDouble;
 import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 
+/**
+ * Tracks pre-rolled fish size percentiles at bite time so big fish / Fish Kings produce
+ * authentic bobber dip, splash, and sound hints that match the actual caught fish.
+ */
 public final class BiteHintTracker {
     public static final BiteHintTracker INSTANCE = new BiteHintTracker();
 
     public record BiteHintEvent(int hookEntityId, FishTier tier) {}
 
-    private record PreRolledBite(double percentile, FishTier tier, long createdGameTime) {}
-
-    private final Map<Integer, PreRolledBite> activeBites = new ConcurrentHashMap<>();
+    private final Map<Integer, CatchRoll> activeBites = new ConcurrentHashMap<>();
     private final Random random = new Random();
     private volatile BiConsumer<ServerPlayer, BiteHintEvent> clientHintDispatcher = (player, evt) -> {};
 
@@ -41,12 +41,9 @@ public final class BiteHintTracker {
         }
 
         Player owner = hook.getPlayerOwner();
-        double baitLuck = TrophyBaitItem.findBestBait(owner).map(m -> m.bait().luckBonus()).orElse(0.0);
-        double totalLuck = Math.max(0.0, hookLuck + (owner != null ? owner.getLuck() : 0.0) + baitLuck);
-        double percentile = rollPercentileWithLuck(random, totalLuck);
-        FishTier tier = FishTier.fromPercentile(percentile);
-
-        recordPreRoll(hook.getId(), percentile, tier, serverLevel.getGameTime());
+        CatchRoll roll = CatchRoll.create(owner, hookLuck, random);
+        activeBites.put(hook.getId(), roll);
+        FishTier tier = FishTier.fromPercentile(roll.percentile(roll.previewBonus()));
 
         if (!ModServerConfig.ENABLE_BITE_HINT.get() || !tier.isLargeOrAbove()) {
             return;
@@ -55,13 +52,13 @@ public final class BiteHintTracker {
         applyHeavyBiteEffects(serverLevel, hook, owner, tier);
     }
 
-    void recordPreRoll(int hookEntityId, double percentile, FishTier tier, long gameTime) {
-        activeBites.put(hookEntityId, new PreRolledBite(percentile, tier, gameTime));
+    public CatchRoll getOrCreate(int hookId, Player owner, int hookLuck) {
+        return activeBites.computeIfAbsent(hookId, id -> CatchRoll.create(owner, hookLuck, random));
     }
 
-    public OptionalDouble consumePercentileForHook(int hookEntityId) {
-        PreRolledBite bite = activeBites.remove(hookEntityId);
-        return bite != null ? OptionalDouble.of(bite.percentile()) : OptionalDouble.empty();
+    public CatchRoll take(int hookId, Player owner) {
+        CatchRoll roll = activeBites.remove(hookId);
+        return roll != null ? roll : CatchRoll.create(owner, 0, random);
     }
 
     public void clearForHook(int hookEntityId) {
@@ -70,16 +67,6 @@ public final class BiteHintTracker {
 
     public void clearAll() {
         activeBites.clear();
-    }
-
-    static double rollPercentileWithLuck(Random rng, double luckBonus) {
-        double u = rng.nextDouble();
-        if (luckBonus > 0.0) {
-            double clampedLuck = Math.min(5.0, luckBonus);
-            double power = 1.0 / (1.0 + clampedLuck * 0.08);
-            u = Math.pow(u, power);
-        }
-        return u;
     }
 
     private void applyHeavyBiteEffects(ServerLevel level, FishingHook hook, Player owner, FishTier tier) {
@@ -101,7 +88,7 @@ public final class BiteHintTracker {
                 bubbleCount = 9;
                 pitch = 0.72f;
             }
-            default -> {
+            default -> { // LARGE
                 extraDip = 0.20;
                 splashCount = 10;
                 bubbleCount = 5;

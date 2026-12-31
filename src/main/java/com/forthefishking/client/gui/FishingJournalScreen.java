@@ -110,8 +110,13 @@ public class FishingJournalScreen extends Screen {
         return JournalStorage.getClientJournal();
     }
 
+    private FishingJournalData displayedJournal;
+    private int displayedRevision;
+
     private void refreshEntries() {
         FishingJournalData journal = getJournal();
+        displayedJournal = journal;
+        displayedRevision = journal.revision();
         List<Map.Entry<ResourceLocation, FishingJournalData.SpeciesRecord>> list = new ArrayList<>(journal.entries().entrySet());
 
         Comparator<Map.Entry<ResourceLocation, FishingJournalData.SpeciesRecord>> cmp = switch (sortMode) {
@@ -167,6 +172,7 @@ public class FishingJournalScreen extends Screen {
         GuiComponent.fill(poseStack, left + 154, top + 38, left + 156, top + PANEL_H - 8, 0xAA6A5031);
 
         FishingJournalData journal = getJournal();
+        if (journal != displayedJournal || journal.revision() != displayedRevision) refreshEntries();
 
         this.font.drawShadow(poseStack, this.title, left + 12, top + 10, 0xFFFFD86B);
         Component summary = Component.translatable(

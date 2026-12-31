@@ -2,6 +2,29 @@
 
 All notable changes to **For the Fish King! (《为了鱼王！》)** are documented here.
 
+## [1.1.0 Forge fixes]
+
+### Fixed
+- Run the catch listener at `LOWEST` so other listeners can update drops first. Roll standard fishing loot once per retrieve. Share the result across instant and delayed catches, use the event's final fish and imported size, and keep the rest of a stack.
+- Bind bait to the bite and apply its bonus only when that type is available at settlement.
+- Wait for the server's catch result before showing a reward. Block held-use recasts, end sessions when hooks disappear, and allow short lines to survive the opening pull.
+- Use a single block interaction for aquarium changes. Validate the open menu, controller, access, reach and selected fish before extraction.
+- Align baked fish models with their movement, require turning space, keep unsuitable residents retrievable after tank changes, and guard irreversible bucket conversions.
+
+### Changed
+- Update both sides to network protocol 4. Continuous release now ends a fight after 30 seconds by default (`reelingIdleSeconds`).
+- Stagger aquarium scans, avoid reading unloaded chunks, cache swim bounds and invalidate model caches on reload. Restore the previous shadow setting after entity rendering.
+- Keep third-party rod visuals by default. Configure `dynamicRod` and `dynamicModdedRods` independently of reeling.
+- Sync changed journal entries after a catch. Leaderboards explicitly cover online players.
+- Accept explicit fish specs without a separate fish tag. Log conflicting definitions and resolve aliases deterministically.
+
+## [1.1.0]
+
+### Added
+- Server-authoritative reeling with tension, stamina, fish behavior and configurable automatic compatibility.
+- Live catches, fish bags, aquarium controllers, management, feeding and swimming fish.
+- Dynamic first-person rod and line rendering.
+
 ## [1.0.0] - 2026-12-23
 
 ### Added

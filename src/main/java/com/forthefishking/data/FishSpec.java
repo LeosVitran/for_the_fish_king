@@ -1,6 +1,8 @@
 package com.forthefishking.data;
 
+import com.forthefishking.core.FishHabitat;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -8,6 +10,16 @@ import net.minecraft.world.item.Rarity;
 
 import java.util.Optional;
 
+/**
+ * Datapack-driven specification for any vanilla or modded fish species.
+ * Supports a 4-tier 3D trophy rendering pipeline:
+ * <ol>
+ *   <li>Live 3D Entity rendering (explicit {@code entity_type} or zero-config auto-discovery; supports GeckoLib)</li>
+ *   <li>Dedicated or template Blockbench 3D JSON {@code model}</li>
+ *   <li>External 3D {@code display_item} model</li>
+ *   <li>2D extruded item fallback</li>
+ * </ol>
+ */
 public record FishSpec(
         float minLengthCm,
         float avgLengthCm,
@@ -22,12 +34,14 @@ public record FishSpec(
         float yawOffset,
         float pitchOffset,
         float yOffset,
-        float zOffset
+        float zOffset,
+        Optional<FishHabitat> habitat,
+        float swimYawOffset,
+        float swimPitchOffset
 ) {
-    public static final float CM_PER_BLOCK = 100.0f;
-    public static final float MIN_METRIC_BLOCKS = 0.22f;
-    public static final float MAX_METRIC_BLOCKS = 4.50f;
-
+    /**
+     * Convenience constructor for simple specs without custom entity/display/aquarium offsets.
+     */
     public FishSpec(
             float minLengthCm,
             float avgLengthCm,
@@ -37,7 +51,45 @@ public record FishSpec(
             float baseModelLengthCm
     ) {
         this(minLengthCm, avgLengthCm, maxLengthCm, densityK, model, baseModelLengthCm,
-                Optional.empty(), true, Optional.empty(), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+                Optional.empty(), true, Optional.empty(), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                Optional.empty(), 0.0f, 0.0f);
+    }
+
+    /**
+     * Backwards-compatible v1.0 14-arg constructor defaulting aquarium habitat/swim offsets.
+     */
+    public FishSpec(
+            float minLengthCm,
+            float avgLengthCm,
+            float maxLengthCm,
+            double densityK,
+            Optional<ResourceLocation> model,
+            float baseModelLengthCm,
+            Optional<ResourceLocation> entityType,
+            boolean preferEntityRender,
+            Optional<ResourceLocation> displayItem,
+            float renderScaleMultiplier,
+            float yawOffset,
+            float pitchOffset,
+            float yOffset,
+            float zOffset
+    ) {
+        this(minLengthCm, avgLengthCm, maxLengthCm, densityK, model, baseModelLengthCm,
+                entityType, preferEntityRender, displayItem, renderScaleMultiplier,
+                yawOffset, pitchOffset, yOffset, zOffset,
+                Optional.empty(), 0.0f, 0.0f);
+    }
+
+    private record AquariumHints(
+            Optional<FishHabitat> habitat,
+            float swimYawOffset,
+            float swimPitchOffset
+    ) {
+        static final MapCodec<AquariumHints> MAP_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                FishHabitat.CODEC.optionalFieldOf("habitat").forGetter(AquariumHints::habitat),
+                Codec.FLOAT.optionalFieldOf("swim_yaw_offset", 0.0f).forGetter(AquariumHints::swimYawOffset),
+                Codec.FLOAT.optionalFieldOf("swim_pitch_offset", 0.0f).forGetter(AquariumHints::swimPitchOffset)
+        ).apply(instance, AquariumHints::new));
     }
 
     public static final Codec<FishSpec> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -54,8 +106,54 @@ public record FishSpec(
             Codec.FLOAT.optionalFieldOf("yaw_offset", 0.0f).forGetter(FishSpec::yawOffset),
             Codec.FLOAT.optionalFieldOf("pitch_offset", 0.0f).forGetter(FishSpec::pitchOffset),
             Codec.FLOAT.optionalFieldOf("y_offset", 0.0f).forGetter(FishSpec::yOffset),
-            Codec.FLOAT.optionalFieldOf("z_offset", 0.0f).forGetter(FishSpec::zOffset)
-    ).apply(instance, FishSpec::new));
+            Codec.FLOAT.optionalFieldOf("z_offset", 0.0f).forGetter(FishSpec::zOffset),
+            AquariumHints.MAP_CODEC.forGetter(spec -> new AquariumHints(spec.habitat, spec.swimYawOffset, spec.swimPitchOffset))
+    ).apply(instance, (minL, avgL, maxL, k, model, baseL, entityType, preferEnt, displayItem, scaleMul, yaw, pitch, yOff, zOff, aq) ->
+            new FishSpec(minL, avgL, maxL, k, model, baseL, entityType, preferEnt, displayItem, scaleMul,
+                    yaw, pitch, yOff, zOff, aq.habitat(), aq.swimYawOffset(), aq.swimPitchOffset())
+    ));
+
+    public void toNetwork(FriendlyByteBuf buf) {
+        buf.writeFloat(minLengthCm);
+        buf.writeFloat(avgLengthCm);
+        buf.writeFloat(maxLengthCm);
+        buf.writeDouble(densityK);
+        buf.writeOptional(model, FriendlyByteBuf::writeResourceLocation);
+        buf.writeFloat(baseModelLengthCm);
+        buf.writeOptional(entityType, FriendlyByteBuf::writeResourceLocation);
+        buf.writeBoolean(preferEntityRender);
+        buf.writeOptional(displayItem, FriendlyByteBuf::writeResourceLocation);
+        buf.writeFloat(renderScaleMultiplier);
+        buf.writeFloat(yawOffset);
+        buf.writeFloat(pitchOffset);
+        buf.writeFloat(yOffset);
+        buf.writeFloat(zOffset);
+        buf.writeOptional(habitat, (b, h) -> b.writeEnum(h));
+        buf.writeFloat(swimYawOffset);
+        buf.writeFloat(swimPitchOffset);
+    }
+
+    public static FishSpec fromNetwork(FriendlyByteBuf buf) {
+        return new FishSpec(
+            buf.readFloat(),
+            buf.readFloat(),
+            buf.readFloat(),
+            buf.readDouble(),
+            buf.readOptional(FriendlyByteBuf::readResourceLocation),
+            buf.readFloat(),
+            buf.readOptional(FriendlyByteBuf::readResourceLocation),
+            buf.readBoolean(),
+            buf.readOptional(FriendlyByteBuf::readResourceLocation),
+            buf.readFloat(),
+            buf.readFloat(),
+            buf.readFloat(),
+            buf.readFloat(),
+            buf.readFloat(),
+            buf.readOptional(b -> b.readEnum(FishHabitat.class)),
+            buf.readFloat(),
+            buf.readFloat()
+    );
+    }
 
     public FishSpec {
         minLengthCm = Math.max(1.0f, minLengthCm);
@@ -77,44 +175,36 @@ public record FishSpec(
         if (renderScaleMultiplier <= 0.05f || Float.isNaN(renderScaleMultiplier)) {
             renderScaleMultiplier = 1.0f;
         }
+        if (habitat == null) {
+            habitat = Optional.empty();
+        }
+        if (!Float.isFinite(swimYawOffset)) {
+            swimYawOffset = 0.0f;
+        }
+        if (!Float.isFinite(swimPitchOffset)) {
+            swimPitchOffset = 0.0f;
+        }
     }
 
-    public void toNetwork(FriendlyByteBuf buf) {
-        buf.writeFloat(minLengthCm);
-        buf.writeFloat(avgLengthCm);
-        buf.writeFloat(maxLengthCm);
-        buf.writeDouble(densityK);
-        buf.writeOptional(model, FriendlyByteBuf::writeResourceLocation);
-        buf.writeFloat(baseModelLengthCm);
-        buf.writeOptional(entityType, FriendlyByteBuf::writeResourceLocation);
-        buf.writeBoolean(preferEntityRender);
-        buf.writeOptional(displayItem, FriendlyByteBuf::writeResourceLocation);
-        buf.writeFloat(renderScaleMultiplier);
-        buf.writeFloat(yawOffset);
-        buf.writeFloat(pitchOffset);
-        buf.writeFloat(yOffset);
-        buf.writeFloat(zOffset);
+    /**
+     * Resolves the effective habitat for a fish item: explicit JSON {@code habitat} wins,
+     * otherwise auto-derives ({@code netherdepthsupgrade -> LAVA}, everything else -> {@code WATER}).
+     */
+    public FishHabitat resolveHabitat(ResourceLocation itemId) {
+        return habitat.orElseGet(() -> FishHabitat.defaultForItem(itemId));
     }
 
-    public static FishSpec fromNetwork(FriendlyByteBuf buf) {
-        return new FishSpec(
-                buf.readFloat(),
-                buf.readFloat(),
-                buf.readFloat(),
-                buf.readDouble(),
-                buf.readOptional(FriendlyByteBuf::readResourceLocation),
-                buf.readFloat(),
-                buf.readOptional(FriendlyByteBuf::readResourceLocation),
-                buf.readBoolean(),
-                buf.readOptional(FriendlyByteBuf::readResourceLocation),
-                buf.readFloat(),
-                buf.readFloat(),
-                buf.readFloat(),
-                buf.readFloat(),
-                buf.readFloat()
-        );
-    }
+    /**
+     * True 1:1 Minecraft metric scale: 100 cm = 1.0 block nose-to-tail across all vanilla and modded species.
+     */
+    public static final float CM_PER_BLOCK = 100.0f;
+    public static final float MIN_METRIC_BLOCKS = 0.22f;
+    public static final float MAX_METRIC_BLOCKS = 4.50f;
 
+    /**
+     * Converts a caught fish's physical length in centimeters into its unified world-space target length
+     * in blocks ({@code 100 cm = 1.0 block}), completely independent of species or model origin.
+     */
     public static float computeMetricLengthBlocks(float actualLengthCm) {
         if (Float.isNaN(actualLengthCm) || actualLengthCm <= 0.0f) {
             return MIN_METRIC_BLOCKS;

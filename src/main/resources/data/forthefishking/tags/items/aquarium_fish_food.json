@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:kelp",
+    "minecraft:dried_kelp",
+    "minecraft:seagrass",
+    "minecraft:wheat_seeds",
+    "minecraft:glow_berries"
+  ]
+}
