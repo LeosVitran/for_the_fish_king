@@ -9,7 +9,8 @@ import java.util.function.IntFunction;
 
 public enum CatchDecision {
     KEEP_SPECIMEN,
-    FILLET;
+    FILLET,
+    KEEP_LIVE;
 
     private static final IntFunction<CatchDecision> BY_ID =
             ByIdMap.continuous(CatchDecision::ordinal, values(), ByIdMap.OutOfBoundsStrategy.CLAMP);

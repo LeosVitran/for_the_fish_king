@@ -1,27 +1,52 @@
 package com.forthefishking.client;
 
 import com.forthefishking.ForTheFishKing;
+import com.forthefishking.aquarium.AquariumBlockEntity;
+import com.forthefishking.aquarium.AquariumInteractionHandler;
+import com.forthefishking.client.aquarium.AquariumBlockEntityRenderer;
+import com.forthefishking.client.aquarium.AquariumEntityPool;
+import com.forthefishking.client.aquarium.AquariumScreen;
+import com.forthefishking.client.aquarium.AquariumSwimSimulator;
 import com.forthefishking.client.gui.CatchDecisionHud;
 import com.forthefishking.client.gui.FishingJournalScreen;
 import com.forthefishking.client.gui.SpecimenCaseScreen;
 import com.forthefishking.client.gui.SpecimenInspectHud;
+import com.forthefishking.client.reeling.ClientReelingState;
+import com.forthefishking.client.reeling.ReelingHud;
 import com.forthefishking.client.render.FishEntityResolver;
+import com.forthefishking.client.render.LiveFishBagItemDecorator;
 import com.forthefishking.client.render.SpecimenItemDecorator;
 import com.forthefishking.client.render.SpecimenItemRenderer;
 import com.forthefishking.client.render.SpecimenModelRegistry;
 import com.forthefishking.client.render.SpecimenMountRenderer;
 import com.forthefishking.client.render.TrophyEntityRenderer;
+import com.forthefishking.core.FishVariant;
+import com.forthefishking.core.SpecimenData;
+import com.forthefishking.core.VariantParticleHelper;
+import com.forthefishking.item.FishSpecimenItem;
 import com.forthefishking.item.FishingJournalItem;
 import com.forthefishking.network.ModNetworking;
+import com.forthefishking.network.S2CAquariumFeedPayload;
+import com.forthefishking.registry.ModBlockEntities;
 import com.forthefishking.registry.ModEntities;
 import com.forthefishking.registry.ModItems;
 import com.forthefishking.registry.ModMenus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.ItemAbilities;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
@@ -41,9 +66,13 @@ public class ForTheFishKingClient {
     public ForTheFishKingClient(IEventBus modEventBus, ModContainer modContainer) {
         ModNetworking.setClientHandlers(
                 CatchDecisionHud::onPendingCatchReceived,
-                CatchDecisionHud::onBiteHintReceived
+                CatchDecisionHud::onBiteHintReceived,
+                ForTheFishKingClient::onAquariumFeedReceived,
+                ClientReelingState::onStatePayload,
+                ClientReelingState::onOutcomePayload
         );
         FishingJournalItem.setClientOpenCallback(() -> Minecraft.getInstance().setScreen(new FishingJournalScreen()));
+        AquariumInteractionHandler.setAimedFishProvider(SpecimenInspectHud::getAimedFishFor);
 
         modEventBus.addListener(SpecimenModelRegistry::onRegisterAdditionalModels);
         modEventBus.addListener(ModKeyMappings::onRegisterKeyMappings);
@@ -55,14 +84,48 @@ public class ForTheFishKingClient {
 
         NeoForge.EVENT_BUS.addListener(this::onRegisterClientCommands);
         NeoForge.EVENT_BUS.addListener(this::onScreenMouseClick);
+        NeoForge.EVENT_BUS.addListener(this::onClientRightClickItem);
         NeoForge.EVENT_BUS.addListener(this::onClientTick);
         NeoForge.EVENT_BUS.addListener(this::onClientLoggingOut);
 
         ForTheFishKing.LOGGER.info("Initialized For the Fish King! client module");
     }
 
+    private static void onAquariumFeedReceived(S2CAquariumFeedPayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        Level level = mc.level;
+        if (level == null) {
+            return;
+        }
+        Vec3 feedPos = new Vec3(payload.feedX(), payload.feedY(), payload.feedZ());
+        if (level.getBlockEntity(payload.controllerPos()) instanceof AquariumBlockEntity aquarium) {
+            aquarium.applyClientFeedEvent(feedPos, level.getGameTime());
+        }
+
+        // Spawn appetizing surface ripple / bubble / ember particles
+        for (int i = 0; i < 16; i++) {
+            double ox = (level.random.nextDouble() - 0.5) * 0.65;
+            double oy = (level.random.nextDouble() - 0.5) * 0.25;
+            double oz = (level.random.nextDouble() - 0.5) * 0.65;
+            if (payload.lavaHabitat()) {
+                level.addParticle(
+                        i % 2 == 0 ? ParticleTypes.LAVA : ParticleTypes.FLAME,
+                        feedPos.x + ox, feedPos.y + oy, feedPos.z + oz,
+                        0.0, 0.03, 0.0
+                );
+            } else {
+                level.addParticle(
+                        i % 3 == 0 ? ParticleTypes.SPLASH : (i % 3 == 1 ? ParticleTypes.BUBBLE : ParticleTypes.HAPPY_VILLAGER),
+                        feedPos.x + ox, feedPos.y + oy, feedPos.z + oz,
+                        0.0, 0.04, 0.0
+                );
+            }
+        }
+    }
+
     private void onRegisterMenuScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.SPECIMEN_CASE.get(), SpecimenCaseScreen::new);
+        event.register(ModMenus.AQUARIUM.get(), AquariumScreen::new);
     }
 
     private void onRegisterClientCommands(RegisterClientCommandsEvent event) {
@@ -71,6 +134,15 @@ public class ForTheFishKingClient {
 
     private void onScreenMouseClick(ScreenEvent.MouseButtonPressed.Pre event) {
         CatchDecisionHud.onScreenMouseClick(event);
+    }
+
+    private void onClientRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        if (event.getLevel().isClientSide()
+                && ClientReelingState.shouldBlockRodRightClick()
+                && event.getItemStack().canPerformAction(ItemAbilities.FISHING_ROD_CAST)) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.CONSUME);
+        }
     }
 
     private void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
@@ -84,14 +156,20 @@ public class ForTheFishKingClient {
                 ForTheFishKing.id("specimen_inspect"),
                 SpecimenInspectHud::render
         );
+        event.registerAbove(
+                VanillaGuiLayers.CROSSHAIR,
+                ForTheFishKing.id("reeling_hud"),
+                ReelingHud::render
+        );
     }
 
     private void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.SPECIMEN_MOUNT.get(), SpecimenMountRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.AQUARIUM_CONTROLLER.get(), AquariumBlockEntityRenderer::new);
     }
 
     private void onRegisterClientExtensions(RegisterClientExtensionsEvent event) {
-        event.registerItem(new IClientItemExtensions() {
+        IClientItemExtensions sharedSpecimenExt = new IClientItemExtensions() {
             private SpecimenItemRenderer renderer;
 
             @Override
@@ -101,22 +179,110 @@ public class ForTheFishKingClient {
                 }
                 return renderer;
             }
-        }, ModItems.FISH_SPECIMEN.get());
+        };
+        event.registerItem(sharedSpecimenExt, ModItems.FISH_SPECIMEN.get(), ModItems.LIVE_FISH_BAG.get());
     }
 
     private void onRegisterItemDecorations(RegisterItemDecorationsEvent event) {
         event.register(ModItems.FISH_SPECIMEN.get(), new SpecimenItemDecorator());
+        event.register(ModItems.LIVE_FISH_BAG.get(), new LiveFishBagItemDecorator());
     }
 
     private void onClientTick(ClientTickEvent.Post event) {
         CatchDecisionHud.onClientTick();
         SpecimenInspectHud.onClientTick();
+        ClientReelingState.onClientTick();
+        Minecraft mc = Minecraft.getInstance();
+        AquariumSwimSimulator.onClientTick(mc.level);
+        tickHandheldSpecimenParticles(mc);
+    }
+
+    private static void tickHandheldSpecimenParticles(Minecraft mc) {
+        Level level = mc.level;
+        Player self = mc.player;
+        if (level == null || self == null || mc.isPaused()) {
+            return;
+        }
+        long now = level.getGameTime();
+        boolean selfFirstPerson = mc.options.getCameraType().isFirstPerson();
+
+        for (Player player : level.players()) {
+            if (player.distanceToSqr(self) > 24.0 * 24.0) {
+                continue;
+            }
+            ItemStack main = player.getMainHandItem();
+            ItemStack off = player.getOffhandItem();
+            ItemStack held = ItemStack.EMPTY;
+            HumanoidArm arm = player.getMainArm();
+
+            if (main.getItem() instanceof FishSpecimenItem && FishSpecimenItem.getSpecimenData(main).isPresent()) {
+                held = main;
+                arm = player.getMainArm();
+            } else if (off.getItem() instanceof FishSpecimenItem && FishSpecimenItem.getSpecimenData(off).isPresent()) {
+                held = off;
+                arm = player.getMainArm().getOpposite();
+            }
+            if (held.isEmpty()) {
+                continue;
+            }
+
+            SpecimenData data = FishSpecimenItem.getSpecimenData(held).orElse(null);
+            if (data == null || !data.variant().hasAmbientParticles()) {
+                continue;
+            }
+
+            FishVariant variant = data.variant();
+            boolean showcasing = player.isUsingItem() && player.getUseItem() == held;
+            int interval = VariantParticleHelper.handheldIntervalTicks(variant, showcasing);
+            if (Math.floorMod(now + player.getId() * 7L, interval) != 0L) {
+                continue;
+            }
+
+            double px;
+            double py;
+            double pz;
+            if (player == self && selfFirstPerson) {
+                Vec3 eye = player.getEyePosition();
+                Vec3 look = player.getLookAngle();
+                Vec3 right = look.cross(new Vec3(0.0, 1.0, 0.0));
+                right = right.lengthSqr() > 1.0e-5 ? right.normalize() : new Vec3(1.0, 0.0, 0.0);
+                Vec3 up = right.cross(look).normalize();
+                double armSign = arm == HumanoidArm.RIGHT ? 1.0 : -1.0;
+
+                Vec3 center = showcasing
+                        ? eye.add(look.scale(1.05)).add(up.scale(-0.04))
+                        : eye.add(look.scale(0.82)).add(right.scale(0.28 * armSign)).add(up.scale(-0.20));
+                double spread = showcasing ? 0.28 : 0.16;
+                px = center.x + (level.random.nextDouble() - 0.5) * spread * 2.0;
+                py = center.y + (level.random.nextDouble() - 0.5) * spread * 1.2;
+                pz = center.z + (level.random.nextDouble() - 0.5) * spread * 2.0;
+            } else {
+                float bodyYawRad = player.yBodyRot * Mth.DEG_TO_RAD;
+                double forwardX = -Mth.sin(bodyYawRad);
+                double forwardZ = Mth.cos(bodyYawRad);
+                if (showcasing) {
+                    px = player.getX() + forwardX * 0.22 + (level.random.nextDouble() - 0.5) * 0.60;
+                    py = player.getY() + player.getBbHeight() + 0.34 + (level.random.nextDouble() - 0.5) * 0.22;
+                    pz = player.getZ() + forwardZ * 0.22 + (level.random.nextDouble() - 0.5) * 0.60;
+                } else {
+                    px = player.getX() + forwardX * 0.46 + (level.random.nextDouble() - 0.5) * 0.42;
+                    py = player.getY() + player.getBbHeight() * 0.60 + (level.random.nextDouble() - 0.5) * 0.24;
+                    pz = player.getZ() + forwardZ * 0.46 + (level.random.nextDouble() - 0.5) * 0.42;
+                }
+            }
+
+            VariantParticleHelper.spawnSubtleVariantParticle(level, variant, px, py, pz);
+        }
     }
 
     private void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         CatchDecisionHud.clear();
         SpecimenInspectHud.clear();
+        ClientReelingState.clear();
         FishEntityResolver.clearCache();
         TrophyEntityRenderer.clearCache();
+        AquariumEntityPool.clearCache();
+        AquariumSwimSimulator.clearAll();
+        AquariumInteractionHandler.clearAll();
     }
 }

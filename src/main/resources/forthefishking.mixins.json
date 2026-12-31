@@ -8,7 +8,12 @@
     "EntityTrophyAccessor",
     "MobBucketItemAccessor"
   ],
-  "client": [],
+  "client": [
+    "client.FishingHookRendererMixin",
+    "client.ItemInHandRendererMixin",
+    "client.HumanoidModelMixin",
+    "client.ItemInHandLayerMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

@@ -269,7 +269,7 @@ public enum FishVariant implements StringRepresentable {
     }
 
     public boolean hasAmbientParticles() {
-        return isFantasy();
+        return hasVisualTint();
     }
 
     public int colorRgb() {

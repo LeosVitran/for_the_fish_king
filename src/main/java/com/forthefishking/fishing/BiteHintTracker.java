@@ -63,6 +63,11 @@ public final class BiteHintTracker {
         activeBites.put(hookEntityId, new PreRolledBite(percentile, tier, gameTime));
     }
 
+    public OptionalDouble peekPercentileForHook(int hookEntityId) {
+        PreRolledBite bite = activeBites.get(hookEntityId);
+        return bite != null ? OptionalDouble.of(bite.percentile()) : OptionalDouble.empty();
+    }
+
     public OptionalDouble consumePercentileForHook(int hookEntityId) {
         PreRolledBite bite = activeBites.remove(hookEntityId);
         return bite != null ? OptionalDouble.of(bite.percentile()) : OptionalDouble.empty();

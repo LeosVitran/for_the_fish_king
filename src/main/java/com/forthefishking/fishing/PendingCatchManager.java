@@ -2,12 +2,20 @@ package com.forthefishking.fishing;
 
 import com.forthefishking.ForTheFishKing;
 import com.forthefishking.config.ModServerConfig;
+import com.forthefishking.core.LiveFishData;
 import com.forthefishking.core.SpecimenData;
 import com.forthefishking.item.FishSpecimenItem;
+import com.forthefishking.item.LiveFishBagItem;
+import com.forthefishking.registry.ModItems;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -124,12 +132,89 @@ public final class PendingCatchManager {
         }
 
         PendingCatch pending = consumedOpt.get();
-        ItemStack reward = switch (decision) {
-            case KEEP_SPECIMEN -> FishSpecimenItem.createStack(pending.specimenData());
-            case FILLET -> pending.rawFishStack().copy();
-        };
+        ItemStack reward;
+        switch (decision) {
+            case KEEP_SPECIMEN -> reward = FishSpecimenItem.createStack(pending.specimenData());
+            case KEEP_LIVE -> {
+                if (!ModServerConfig.ENABLE_LIVE_CAPTURE.get()) {
+                    player.displayClientMessage(
+                            Component.translatable("chat.forthefishking.live_capture.disabled")
+                                    .withStyle(ChatFormatting.RED), true);
+                    reward = pending.rawFishStack().copy();
+                } else if (consumeLiveContainer(player)) {
+                    reward = LiveFishBagItem.createStack(LiveFishData.wild(pending.specimenData()));
+                } else {
+                    player.displayClientMessage(
+                            Component.translatable("chat.forthefishking.live_capture.no_container")
+                                    .withStyle(ChatFormatting.YELLOW), true);
+                    reward = pending.rawFishStack().copy();
+                }
+            }
+            case FILLET -> reward = pending.rawFishStack().copy();
+            default -> reward = pending.rawFishStack().copy();
+        }
         deliverItem(player, reward, false);
         return true;
+    }
+
+    /**
+     * Checks whether a player currently carries a valid container for live capture
+     * ({@code empty_live_fish_bag}, or water/empty bucket when enabled by server config).
+     */
+    public static boolean hasLiveContainer(Player player, boolean allowWaterBucket) {
+        if (player == null) {
+            return false;
+        }
+        Inventory inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack stack = inv.getItem(i);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            if (ModItems.EMPTY_LIVE_FISH_BAG.isBound() && stack.is(ModItems.EMPTY_LIVE_FISH_BAG.get())) {
+                return true;
+            }
+            if (allowWaterBucket && (stack.is(Items.WATER_BUCKET) || stack.is(Items.BUCKET))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Consumes one live-capture container from the player's inventory (preferring {@code empty_live_fish_bag}
+     * before falling back to allowed water/empty buckets). Does not shrink in Creative mode.
+     */
+    public static boolean consumeLiveContainer(ServerPlayer player) {
+        boolean allowBucket = ModServerConfig.ALLOW_WATER_BUCKET_LIVE_CAPTURE.get();
+        Inventory inv = player.getInventory();
+
+        // Priority 1: Empty Live Fish Bag
+        if (ModItems.EMPTY_LIVE_FISH_BAG.isBound()) {
+            for (int i = 0; i < inv.getContainerSize(); i++) {
+                ItemStack stack = inv.getItem(i);
+                if (!stack.isEmpty() && stack.is(ModItems.EMPTY_LIVE_FISH_BAG.get())) {
+                    if (!player.getAbilities().instabuild) {
+                        stack.shrink(1);
+                    }
+                    return true;
+                }
+            }
+        }
+
+        // Priority 2: Water Bucket or Empty Bucket (if allowed by config)
+        if (allowBucket) {
+            for (int i = 0; i < inv.getContainerSize(); i++) {
+                ItemStack stack = inv.getItem(i);
+                if (!stack.isEmpty() && (stack.is(Items.WATER_BUCKET) || stack.is(Items.BUCKET))) {
+                    if (!player.getAbilities().instabuild) {
+                        stack.shrink(1);
+                    }
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**

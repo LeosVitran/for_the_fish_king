@@ -10,9 +10,15 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.level.Level;
 
 import java.util.List;
 import java.util.Optional;
@@ -20,11 +26,34 @@ import java.util.Optional;
 /**
  * Single universal fish specimen item ({@code forthefishking:fish_specimen}).
  * Always unstackable (max stack 1), strictly excluded from food/fish tags to prevent accidental eating or cooking.
+ * <p>
+ * Renders as a true-scale 3D fish in both first-person and third-person; holding right-click raises the fish
+ * into a proud showcase pose synced across all multiplayer observers via vanilla item-use state.
  */
 public class FishSpecimenItem extends Item {
 
     public FishSpecimenItem(Properties properties) {
         super(properties.stacksTo(1));
+    }
+
+    @Override
+    public int getUseDuration(ItemStack stack, LivingEntity entity) {
+        return 72000;
+    }
+
+    @Override
+    public UseAnim getUseAnimation(ItemStack stack) {
+        return UseAnim.NONE;
+    }
+
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (getSpecimenData(stack).isEmpty()) {
+            return InteractionResultHolder.pass(stack);
+        }
+        player.startUsingItem(hand);
+        return InteractionResultHolder.consume(stack);
     }
 
     public static ItemStack createStack(SpecimenData data) {
@@ -140,5 +169,7 @@ public class FishSpecimenItem extends Item {
 
         tooltip.add(Component.translatable("tooltip.forthefishking.specimen.mount_hint")
                 .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+        tooltip.add(Component.translatable("tooltip.forthefishking.specimen.inspect_hint")
+                .withStyle(ChatFormatting.AQUA, ChatFormatting.ITALIC));
     }
 }

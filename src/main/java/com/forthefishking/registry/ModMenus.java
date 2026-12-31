@@ -1,6 +1,7 @@
 package com.forthefishking.registry;
 
 import com.forthefishking.ForTheFishKing;
+import com.forthefishking.menu.AquariumMenu;
 import com.forthefishking.menu.SpecimenCaseMenu;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.inventory.MenuType;
@@ -15,6 +16,9 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<SpecimenCaseMenu>> SPECIMEN_CASE =
             MENUS.register("specimen_case", () -> IMenuTypeExtension.create(SpecimenCaseMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<AquariumMenu>> AQUARIUM =
+            MENUS.register("aquarium", () -> IMenuTypeExtension.create(AquariumMenu::new));
 
     private ModMenus() {}
 

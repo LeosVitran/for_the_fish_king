@@ -1,6 +1,7 @@
 package com.forthefishking.registry;
 
 import com.forthefishking.ForTheFishKing;
+import com.forthefishking.core.LiveFishData;
 import com.forthefishking.core.SpecimenData;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -16,6 +17,11 @@ public final class ModDataComponents {
             DATA_COMPONENTS.registerComponentType("specimen_data", builder -> builder
                     .persistent(SpecimenData.CODEC)
                     .networkSynchronized(SpecimenData.STREAM_CODEC));
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<LiveFishData>> LIVE_FISH_DATA =
+            DATA_COMPONENTS.registerComponentType("live_fish_data", builder -> builder
+                    .persistent(LiveFishData.CODEC)
+                    .networkSynchronized(LiveFishData.STREAM_CODEC));
 
     private ModDataComponents() {}
 

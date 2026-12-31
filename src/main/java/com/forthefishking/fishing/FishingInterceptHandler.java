@@ -9,6 +9,8 @@ import com.forthefishking.core.SpecimenData;
 import com.forthefishking.data.FishSpec;
 import com.forthefishking.data.FishSpecManager;
 import com.forthefishking.data.ModTags;
+import com.forthefishking.fishing.reeling.ReelingManager;
+import com.forthefishking.fishing.reeling.ReelingOutcome;
 import com.forthefishking.item.FishSpecimenItem;
 import com.forthefishking.item.TrophyBaitItem;
 import com.forthefishking.journal.FishingJournalData;
@@ -28,11 +30,13 @@ import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.FishingHook;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.FishingRodItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.biome.Biome;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.ItemFishedEvent;
@@ -117,7 +121,10 @@ public final class FishingInterceptHandler {
                     8, 0.35, 0.25, 0.35, 0.05);
         }
 
-        SpecimenData specimenData = buildSpecimenData(serverLevel, player, interceptedFish, preRolledPercentile, baitBonus);
+        SpecimenData preBuilt = hook != null ? ReelingManager.INSTANCE.consumePreBuiltSpecimen(hook.getId()) : null;
+        SpecimenData specimenData = preBuilt != null
+                ? preBuilt
+                : buildSpecimenData(serverLevel, player, interceptedFish, preRolledPercentile, baitBonus);
 
         // Record in persistent Fishing Journal (auto-synced to client via NeoForge AttachmentType)
         FishingJournalData currentJournal = player.getData(ModAttachments.FISHING_JOURNAL.get());
@@ -137,18 +144,28 @@ public final class FishingInterceptHandler {
     @SubscribeEvent
     public void onServerTick(ServerTickEvent.Post event) {
         PendingCatchManager.INSTANCE.tick(event.getServer());
+        ReelingManager.INSTANCE.tick(event.getServer());
     }
 
     @SubscribeEvent
     public void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            ReelingManager.INSTANCE.abortForPlayer(player, ReelingOutcome.CANCELLED);
             PendingCatchManager.INSTANCE.settleFallback(player, false);
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            ReelingManager.INSTANCE.abortForPlayer(player, ReelingOutcome.CANCELLED);
         }
     }
 
     @SubscribeEvent
     public void onPlayerDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            ReelingManager.INSTANCE.abortForPlayer(player, ReelingOutcome.CANCELLED);
             PendingCatchManager.INSTANCE.settleFallback(player, true);
         }
     }
@@ -158,9 +175,26 @@ public final class FishingInterceptHandler {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
-        // Recasting the fishing rod settles any prior pending catch automatically
-        if (event.getItemStack().getItem() instanceof FishingRodItem && player.fishing == null) {
-            PendingCatchManager.INSTANCE.settleFallback(player, false);
+        long serverTick = player.server != null ? player.server.getTickCount() : 0L;
+        boolean isRod = event.getItemStack().canPerformAction(ItemAbilities.FISHING_ROD_CAST)
+                || event.getItemStack().getItem() instanceof FishingRodItem;
+
+        // During an active 3D reeling session OR right after it finishes (post-reeling recast guard),
+        // absorb leftover held right-clicks so the rod does not instantly recast & auto-fillet the new catch!
+        if (isRod && (ReelingManager.INSTANCE.isPlayerReeling(player.getUUID())
+                || ReelingManager.INSTANCE.isInRecastGuard(player.getUUID(), serverTick))) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.CONSUME);
+            return;
+        }
+
+        // Recasting the fishing rod deliberately settles any prior pending catch automatically
+        // (with a brief 12-tick anti-accidental grace period right after catch registration)
+        if (isRod && player.fishing == null) {
+            Optional<PendingCatch> pending = PendingCatchManager.INSTANCE.getPending(player.getUUID());
+            if (pending.isPresent() && (serverTick - pending.get().createdServerTick()) >= 12L) {
+                PendingCatchManager.INSTANCE.settleFallback(player, false);
+            }
         }
     }
 
@@ -168,6 +202,7 @@ public final class FishingInterceptHandler {
     public void onEntityLeaveLevel(EntityLeaveLevelEvent event) {
         if (!event.getLevel().isClientSide() && event.getEntity() instanceof FishingHook hook) {
             BiteHintTracker.INSTANCE.clearForHook(hook.getId());
+            ReelingManager.INSTANCE.onHookRemoved(hook.getId());
         }
     }
 
@@ -175,6 +210,7 @@ public final class FishingInterceptHandler {
     public void onServerStopping(ServerStoppingEvent event) {
         PendingCatchManager.INSTANCE.settleAllOnlineAndClear(event.getServer());
         BiteHintTracker.INSTANCE.clearAll();
+        ReelingManager.INSTANCE.clearAll();
     }
 
     private static boolean shouldInterceptFish(ItemStack stack) {

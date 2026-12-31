@@ -134,4 +134,22 @@ class FishVariantTest {
         assertTrue(rec.discoveredVariants().contains(FishVariant.ABYSSAL));
         assertEquals(2, journal.totalVariantDiscoveries());
     }
+
+    @Test
+    void colorfulRareAndFantasyVariantsHaveTieredSubtleParticles() {
+        assertFalse(FishVariant.NORMAL.hasAmbientParticles());
+        assertFalse(FishVariant.PLUMP.hasAmbientParticles());
+        assertFalse(FishVariant.SLENDER.hasAmbientParticles());
+
+        assertTrue(FishVariant.AZURE.hasAmbientParticles());
+        assertTrue(FishVariant.GOLDEN.hasAmbientParticles());
+        assertTrue(FishVariant.STARLIGHT.hasAmbientParticles());
+
+        assertTrue(VariantParticleHelper.ambientIntervalTicks(FishVariant.STARLIGHT)
+                < VariantParticleHelper.ambientIntervalTicks(FishVariant.GOLDEN));
+        assertTrue(VariantParticleHelper.ambientIntervalTicks(FishVariant.GOLDEN)
+                < VariantParticleHelper.ambientIntervalTicks(FishVariant.AZURE));
+        assertTrue(VariantParticleHelper.handheldIntervalTicks(FishVariant.STARLIGHT, true)
+                < VariantParticleHelper.handheldIntervalTicks(FishVariant.STARLIGHT, false));
+    }
 }

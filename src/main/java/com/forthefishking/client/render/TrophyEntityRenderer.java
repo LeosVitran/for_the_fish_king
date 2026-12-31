@@ -219,7 +219,83 @@ public final class TrophyEntityRenderer {
         }
     }
 
-    private static MeasuredBounds getOrMeasureBounds(
+    /**
+     * Renders the fish centered dead-on at {@code (0, 0, 0)} normalized to the requested visual nose-to-tail
+     * length in blocks ({@code targetLengthBlocks}) for true-scale 3D first-person and third-person holding/showcasing.
+     *
+     * @return {@code true} if rendered via the 3D living entity model, {@code false} to fall back to Level 2/3/4
+     */
+    public static boolean tryRenderForHandheld(
+            Level level,
+            SpecimenData data,
+            FishSpec spec,
+            float targetLengthBlocks,
+            boolean flipped,
+            float animTimeTicks,
+            PoseStack poseStack,
+            MultiBufferSource bufferSource,
+            int packedLight
+    ) {
+        if (level == null || !spec.preferEntityRender()) {
+            return false;
+        }
+        Optional<EntityType<?>> entityTypeOpt = FishEntityResolver.resolve(data.sourceItem(), spec);
+        if (entityTypeOpt.isEmpty()) {
+            return false;
+        }
+        EntityType<?> entityType = entityTypeOpt.get();
+        ResourceLocation entityId = BuiltInRegistries.ENTITY_TYPE.getKey(entityType);
+        if (entityId == null || FAILED_ENTITIES.contains(entityId)) {
+            return false;
+        }
+        if (cachedLevel != level) {
+            ENTITY_CACHE.clear();
+            BOUNDS_CACHE.clear();
+            cachedLevel = level;
+        }
+        Entity dummy = getOrCreateDummy(level, entityId, entityType);
+        if (dummy == null) {
+            return false;
+        }
+
+        EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
+        poseStack.pushPose();
+        try {
+            freezeEntityPose(dummy);
+            MeasuredBounds bounds = getOrMeasureBounds(entityId, dummy, dispatcher);
+            FishVariant variant = data.variant();
+
+            float visualLength = Math.max(0.12f, bounds.noseToTailLength());
+            float uniformScale = Mth.clamp(targetLengthBlocks / visualLength, 0.08f, 6.0f);
+            float scaleY = uniformScale * variant.heightScale();
+            float scaleThick = uniformScale * variant.thicknessScale();
+
+            float baseSideYaw = flipped ? 90.0f : -90.0f;
+            poseStack.mulPose(Axis.YP.rotationDegrees(baseSideYaw + spec.yawOffset()));
+            if (spec.pitchOffset() != 0.0f) {
+                poseStack.mulPose(Axis.XP.rotationDegrees(spec.pitchOffset()));
+            }
+            poseStack.scale(scaleThick, scaleY, uniformScale);
+            poseStack.translate(-bounds.centerX(), -bounds.centerY(), -bounds.centerZ());
+
+            MultiBufferSource variantBuffer = TintedMultiBufferSource.wrapIfNeeded(bufferSource, variant, animTimeTicks);
+            int renderLight = TintedMultiBufferSource.adjustPackedLight(packedLight, variant);
+
+            dispatcher.setRenderShadow(false);
+            dispatcher.render(dummy, 0.0, 0.0, 0.0, 0.0f, 0.0f, poseStack, variantBuffer, renderLight);
+            return true;
+        } catch (Throwable t) {
+            FAILED_ENTITIES.add(entityId);
+            ENTITY_CACHE.remove(entityId);
+            BOUNDS_CACHE.remove(entityId);
+            return false;
+        } finally {
+            dispatcher.setRenderShadow(true);
+            poseStack.popPose();
+        }
+    }
+
+    public static MeasuredBounds getOrMeasureBounds(
             ResourceLocation entityId,
             Entity dummy,
             EntityRenderDispatcher dispatcher

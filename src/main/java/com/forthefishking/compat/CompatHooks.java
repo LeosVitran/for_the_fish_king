@@ -10,13 +10,27 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.neoforged.fml.ModList;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
- * Soft-compatibility detection hooks for Jade, WTHIT, Stardew Fishing, and Tide.
+ * Soft-compatibility detection hooks for Jade, WTHIT, Stardew Fishing, Tide, and
+ * third-party fishing minigame/reeling overhaul mods.
  * Uses zero compile-time hard dependencies.
  */
 public final class CompatHooks {
+    private static final List<String> EXTERNAL_FISHING_MINIGAME_MOD_IDS = List.of(
+            "stardew_fishing",
+            "starcatcher",
+            "a_better_fishing",
+            "better_fishings",
+            "betterfishing",
+            "river_fishing",
+            "hands_on_fishing",
+            "reeldeel",
+            "real_fishing"
+    );
+
     private CompatHooks() {}
 
     public static boolean isJadeLoaded() {
@@ -37,6 +51,23 @@ public final class CompatHooks {
 
     public static boolean isTideLoaded() {
         return ModList.get().isLoaded("tide");
+    }
+
+    /**
+     * Detects whether a third-party fishing minigame or reeling overhaul mod is installed
+     * so {@code AUTO} reeling mode can gracefully yield without conflicts.
+     */
+    public static boolean isExternalFishingMinigameLoaded() {
+        ModList modList = ModList.get();
+        if (modList == null) {
+            return false;
+        }
+        for (String modId : EXTERNAL_FISHING_MINIGAME_MOD_IDS) {
+            if (modList.isLoaded(modId)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

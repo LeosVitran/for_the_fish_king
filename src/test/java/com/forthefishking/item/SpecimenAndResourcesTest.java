@@ -35,9 +35,16 @@ class SpecimenAndResourcesTest {
         assertTrue(ModServerConfig.BROADCAST_FISH_KING.getDefault());
         assertEquals(ModServerConfig.ThirdPartySizePolicy.SKIP_EXISTING,
                 ModServerConfig.THIRD_PARTY_SIZE_POLICY.getDefault());
+        assertTrue(ModServerConfig.ENABLE_LIVE_CAPTURE.getDefault());
+        assertTrue(ModServerConfig.ALLOW_WATER_BUCKET_LIVE_CAPTURE.getDefault());
+        assertEquals(400, ModServerConfig.MAX_AQUARIUM_VOLUME.getDefault());
+        assertEquals(11, ModServerConfig.MAX_AQUARIUM_SIDE.getDefault());
+        assertEquals(24, ModServerConfig.MAX_FISH_PER_AQUARIUM.getDefault());
 
         assertEquals(ModClientConfig.CatchDecisionMode.SMART_PROMPT,
                 ModClientConfig.CATCH_DECISION_MODE.getDefault());
+        assertFalse(ModClientConfig.AUTO_KEEP_LIVE_NATURAL_VARIANTS.getDefault());
+        assertFalse(ModClientConfig.AUTO_KEEP_LIVE_FANTASY_VARIANTS.getDefault());
         assertTrue(ModClientConfig.ENABLE_INSPECT_HUD.getDefault());
     }
 
@@ -93,18 +100,32 @@ class SpecimenAndResourcesTest {
         }
 
         // Validate Phase 3 progression items (journal, baits, specimen case) icons, models & recipes
-        for (String itemId : List.of("fishing_journal", "trophy_bait", "fish_king_bait", "specimen_case")) {
+        for (String itemId : List.of("fishing_journal", "trophy_bait", "fish_king_bait", "specimen_case", "empty_live_fish_bag")) {
             assertNotNull(loadClasspathJson("assets/forthefishking/models/item/" + itemId + ".json"));
             verifyPng("assets/forthefishking/textures/item/" + itemId + ".png");
             assertNotNull(loadClasspathJson("data/forthefishking/recipe/" + itemId + ".json"));
         }
 
+        // Validate v1.1 Aquarium Controller block assets, textures, loot table, tag & recipes
+        verifyPng("assets/forthefishking/textures/block/aquarium_controller_front.png");
+        verifyPng("assets/forthefishking/textures/block/aquarium_controller_side.png");
+        verifyPng("assets/forthefishking/textures/block/aquarium_controller_top.png");
+
         // 3. Validate core resources
         List<String> otherJson = List.of(
                 "data/forthefishking/tags/item/specimen_fish.json",
                 "data/forthefishking/tags/item/specimen_blacklist.json",
+                "data/forthefishking/tags/item/aquarium_fish_food.json",
+                "data/minecraft/tags/block/mineable/pickaxe.json",
+                "data/forthefishking/loot_table/blocks/aquarium_controller.json",
+                "data/forthefishking/recipe/aquarium_controller.json",
+                "data/forthefishking/recipe/live_fish_to_specimen.json",
                 "data/forthefishking/recipe/oak_specimen_mount.json",
                 "assets/minecraft/atlases/blocks.json",
+                "assets/forthefishking/blockstates/aquarium_controller.json",
+                "assets/forthefishking/models/block/aquarium_controller.json",
+                "assets/forthefishking/models/item/aquarium_controller.json",
+                "assets/forthefishking/models/item/live_fish_bag.json",
                 "assets/forthefishking/models/item/oak_specimen_mount.json",
                 "assets/forthefishking/models/item/fish_specimen.json",
                 "assets/forthefishking/sounds.json",

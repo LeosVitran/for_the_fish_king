@@ -3,9 +3,11 @@ package com.forthefishking.registry;
 import com.forthefishking.ForTheFishKing;
 import com.forthefishking.core.FishTier;
 import com.forthefishking.core.FishVariant;
+import com.forthefishking.core.LiveFishData;
 import com.forthefishking.core.MountMaterial;
 import com.forthefishking.core.SpecimenData;
 import com.forthefishking.item.FishSpecimenItem;
+import com.forthefishking.item.LiveFishBagItem;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -29,6 +31,20 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.SPECIMEN_CASE.get());
                         output.accept(ModItems.TROPHY_BAIT.get());
                         output.accept(ModItems.FISH_KING_BAIT.get());
+
+                        // v1.1 Aquarium & Live Fish Transport
+                        output.accept(ModItems.AQUARIUM_CONTROLLER.get());
+                        output.accept(ModItems.EMPTY_LIVE_FISH_BAG.get());
+                        output.accept(LiveFishBagItem.createStack(LiveFishData.wild(new SpecimenData(
+                                ResourceLocation.withDefaultNamespace("tropical_fish"),
+                                24.0f, 220.0f, FishTier.LARGE, "Fish King", 1L,
+                                ResourceLocation.withDefaultNamespace("warm_ocean"), false, FishVariant.GOLDEN
+                        ))));
+                        output.accept(LiveFishBagItem.createStack(LiveFishData.wild(new SpecimenData(
+                                ResourceLocation.withDefaultNamespace("salmon"),
+                                92.0f, 8900.0f, FishTier.GIANT, "Fish King", 1L,
+                                ResourceLocation.withDefaultNamespace("river"), false, FishVariant.STARLIGHT
+                        ))));
 
                         // 8-Tier Specimen Mount Plaques
                         for (MountMaterial mat : MountMaterial.values()) {

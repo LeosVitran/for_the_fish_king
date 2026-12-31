@@ -6,14 +6,23 @@ public final class ModClientConfig {
     public static final ModConfigSpec SPEC;
 
     public static final ModConfigSpec.EnumValue<CatchDecisionMode> CATCH_DECISION_MODE;
+    public static final ModConfigSpec.BooleanValue AUTO_KEEP_LIVE_NATURAL_VARIANTS;
+    public static final ModConfigSpec.BooleanValue AUTO_KEEP_LIVE_FANTASY_VARIANTS;
     public static final ModConfigSpec.BooleanValue ENABLE_INSPECT_HUD;
     public static final ModConfigSpec.BooleanValue HIDE_INSPECT_HUD_WHEN_JADE_PRESENT;
+    public static final ModConfigSpec.EnumValue<ReelingHudStyle> REELING_HUD_STYLE;
     public static final ModConfigSpec.IntValue ENTITY_TROPHY_LOD_DISTANCE;
 
     public enum CatchDecisionMode {
         SMART_PROMPT,
         ALWAYS_PROMPT,
         AUTO_TROPHY_ONLY
+    }
+
+    public enum ReelingHudStyle {
+        MINIMAL,
+        DETAILED,
+        NONE_3D_ONLY
     }
 
     static {
@@ -23,6 +32,12 @@ public final class ModClientConfig {
         CATCH_DECISION_MODE = builder
                 .comment("SMART_PROMPT: prompt for Large+/Fish King/Personal Record/Rare Morphs; ALWAYS_PROMPT: prompt for every fish; AUTO_TROPHY_ONLY: auto-keep Fish King/Record/Fantasy Morphs and fillet the rest.")
                 .defineEnum("catchDecisionMode", CatchDecisionMode.SMART_PROMPT);
+        AUTO_KEEP_LIVE_NATURAL_VARIANTS = builder
+                .comment("Automatically keep caught Rare Realistic morphs (Plump/Slender/Crimson/Albino/Melanistic/Golden) alive when carrying an Empty Live Fish Bag or allowed bucket.")
+                .define("autoKeepLiveNaturalVariants", false);
+        AUTO_KEEP_LIVE_FANTASY_VARIANTS = builder
+                .comment("Automatically keep caught Ultra-Rare Fantasy morphs (Starlight/Abyssal/Celestial) alive when carrying an Empty Live Fish Bag or allowed bucket.")
+                .define("autoKeepLiveFantasyVariants", false);
         builder.pop();
 
         builder.push("hud");
@@ -32,6 +47,9 @@ public final class ModClientConfig {
         HIDE_INSPECT_HUD_WHEN_JADE_PRESENT = builder
                 .comment("Automatically yield to Jade/WTHIT tooltips if installed to avoid duplicate overlays.")
                 .define("hideInspectHudWhenJadePresent", false);
+        REELING_HUD_STYLE = builder
+                .comment("3D reeling HUD overlay style: MINIMAL (slim tension bar + distance + directional arrow), DETAILED (adds stamina bar & state label), NONE_3D_ONLY (rely purely on 3D line color & sound).")
+                .defineEnum("reelingHudStyle", ReelingHudStyle.MINIMAL);
         builder.pop();
 
         builder.push("rendering");

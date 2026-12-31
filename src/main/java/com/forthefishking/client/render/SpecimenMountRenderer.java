@@ -317,6 +317,13 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
         return new TrophyEntityRenderer.RenderedFishExtent(scaleY * 0.34f, fishZ + 0.05f, scale);
     }
 
+    public static TrophyEntityRenderer.MeasuredBounds getOrMeasureBakedModelBounds(
+            ResourceLocation modelId,
+            BakedModel model
+    ) {
+        return BAKED_MODEL_BOUNDS.computeIfAbsent(modelId, id -> measureBakedModelBounds(model));
+    }
+
     /**
      * Measures the exact 3D vertex bounding box of a Blockbench {@link BakedModel} once and caches it.
      */

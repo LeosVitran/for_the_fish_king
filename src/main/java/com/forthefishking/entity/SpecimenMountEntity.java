@@ -3,9 +3,11 @@ package com.forthefishking.entity;
 import com.forthefishking.core.FishVariant;
 import com.forthefishking.core.MountMaterial;
 import com.forthefishking.core.SpecimenData;
+import com.forthefishking.core.VariantParticleHelper;
 import com.forthefishking.data.FishSpec;
 import com.forthefishking.data.FishSpecManager;
 import com.forthefishking.item.FishSpecimenItem;
+import com.forthefishking.item.LiveFishBagItem;
 import com.forthefishking.registry.ModEntities;
 import com.forthefishking.registry.ModItems;
 import net.minecraft.core.BlockPos;
@@ -190,13 +192,31 @@ public class SpecimenMountEntity extends HangingEntity {
     public InteractionResult interact(Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
 
-        // 1. Mount a fish specimen onto an empty plaque
+        // 1. Mount a fish specimen onto an empty plaque (or sneak+right-click with a live fish bag to preserve & mount)
         if (!hasSpecimen()) {
             if (held.getItem() instanceof FishSpecimenItem && FishSpecimenItem.getSpecimenData(held).isPresent()) {
                 if (!this.level().isClientSide()) {
                     setSpecimenStack(held);
                     if (!player.getAbilities().instabuild) {
                         held.shrink(1);
+                    }
+                    this.playSound(SoundEvents.ITEM_FRAME_ADD_ITEM, 1.0f, 1.0f);
+                    this.gameEvent(GameEvent.BLOCK_CHANGE, player);
+                }
+                return InteractionResult.sidedSuccess(this.level().isClientSide());
+            }
+            if (player.isShiftKeyDown()
+                    && held.getItem() instanceof LiveFishBagItem
+                    && LiveFishBagItem.getSpecimenData(held).isPresent()) {
+                if (!this.level().isClientSide()) {
+                    SpecimenData specimenData = LiveFishBagItem.getSpecimenData(held).get();
+                    setSpecimenStack(FishSpecimenItem.createStack(specimenData));
+                    if (!player.getAbilities().instabuild) {
+                        held.shrink(1);
+                        ItemStack emptyBag = new ItemStack(ModItems.EMPTY_LIVE_FISH_BAG.get());
+                        if (!player.getInventory().add(emptyBag)) {
+                            player.drop(emptyBag, false);
+                        }
                     }
                     this.playSound(SoundEvents.ITEM_FRAME_ADD_ITEM, 1.0f, 1.0f);
                     this.gameEvent(GameEvent.BLOCK_CHANGE, player);
@@ -297,13 +317,18 @@ public class SpecimenMountEntity extends HangingEntity {
         if (this.tickCount % 18 == 0 && getMountMaterial().isPrestigious() && data.tier().isFishKing()) {
             spawnRoyalFishKingAura();
         }
-        if (this.tickCount % 22 == 0 && data.variant().hasAmbientParticles()) {
-            spawnVariantAmbientAura(data.variant());
+        FishVariant variant = data.variant();
+        if (variant.hasAmbientParticles()) {
+            int interval = VariantParticleHelper.ambientIntervalTicks(variant);
+            if ((this.tickCount + this.getId() * 5) % interval == 0) {
+                spawnVariantAmbientAura(variant);
+            }
         }
     }
 
     private void spawnVariantAmbientAura(FishVariant variant) {
-        if (this.random.nextFloat() > 0.65f) {
+        float chance = variant.isFantasy() ? 0.75f : (variant.isRealistic() ? 0.65f : 0.55f);
+        if (this.random.nextFloat() > chance) {
             return;
         }
         AABB box = this.getBoundingBox();
@@ -314,20 +339,12 @@ public class SpecimenMountEntity extends HangingEntity {
         double centerZ = (box.minZ + box.maxZ) * 0.5;
         double lateralSpan = facing.getAxis() == Direction.Axis.Z ? box.getXsize() : box.getZsize();
         // Keep subtle sparkles along the upper/outer rim so they never obscure small fish
-        double edgeOffset = (this.random.nextBoolean() ? 1.0 : -1.0) * (0.28 + this.random.nextDouble() * Math.max(0.18, lateralSpan * 0.35));
+        double edgeOffset = (this.random.nextBoolean() ? 1.0 : -1.0) * (0.24 + this.random.nextDouble() * Math.max(0.18, lateralSpan * 0.35));
         double px = centerX + nx * 0.22 + (facing.getAxis() == Direction.Axis.Z ? edgeOffset : 0.0);
         double pz = centerZ + nz * 0.22 + (facing.getAxis() == Direction.Axis.X ? edgeOffset : 0.0);
-        double py = box.maxY + 0.05 + this.random.nextDouble() * 0.16;
+        double py = box.maxY + 0.04 + this.random.nextDouble() * 0.16;
 
-        switch (variant) {
-            case STARLIGHT -> this.level().addParticle(ParticleTypes.END_ROD, px, py, pz, 0.0, 0.012, 0.0);
-            case ABYSSAL -> this.level().addParticle(ParticleTypes.REVERSE_PORTAL, px, py, pz, 0.0, 0.008, 0.0);
-            case CELESTIAL -> this.level().addParticle(
-                    this.random.nextBoolean() ? ParticleTypes.END_ROD : ParticleTypes.WAX_ON,
-                    px, py, pz, 0.0, 0.014, 0.0
-            );
-            default -> {}
-        }
+        VariantParticleHelper.spawnSubtleVariantParticle(this.level(), variant, px, py, pz);
     }
 
     private void spawnRoyalFishKingAura() {
