@@ -8,6 +8,10 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.attachment.AttachmentSyncHandler;
+import net.neoforged.neoforge.attachment.IAttachmentHolder;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -23,7 +27,34 @@ import java.util.Set;
  * Persistent per-player Fishing Journal recording discovered species, total catches,
  * Fish King counts, discovered realistic/fantasy morph variants, and separate personal Longest & Heaviest records.
  */
-public record FishingJournalData(Map<ResourceLocation, SpeciesRecord> entries) {
+public final class FishingJournalData {
+    private final Map<ResourceLocation, SpeciesRecord> records;
+    private final Map<ResourceLocation, SpeciesRecord> entries;
+    private final Set<ResourceLocation> changed = new LinkedHashSet<>();
+    private int revision;
+
+    public FishingJournalData(Map<ResourceLocation, SpeciesRecord> initial) {
+        records = initial == null ? new HashMap<>() : new HashMap<>(initial);
+        entries = Collections.unmodifiableMap(records);
+    }
+
+    public Map<ResourceLocation, SpeciesRecord> entries() {
+        return entries;
+    }
+
+    public int revision() {
+        return revision;
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof FishingJournalData journal && entries.equals(journal.entries);
+    }
+
+    @Override
+    public int hashCode() {
+        return entries.hashCode();
+    }
 
     public record SpeciesRecord(
             int catchCount,
@@ -152,9 +183,42 @@ public record FishingJournalData(Map<ResourceLocation, SpeciesRecord> entries) {
             }
     );
 
-    public FishingJournalData {
-        entries = entries == null ? Collections.emptyMap() : Collections.unmodifiableMap(new HashMap<>(entries));
-    }
+    /** Initial view and replacement use complete snapshots. Normal catches transmit only changed species. */
+    public static final AttachmentSyncHandler<FishingJournalData> SYNC = new AttachmentSyncHandler<>() {
+        @Override
+        public boolean sendToPlayer(IAttachmentHolder holder, ServerPlayer to) {
+            return holder == to;
+        }
+
+        @Override
+        public void write(RegistryFriendlyByteBuf buf, FishingJournalData journal, boolean initialSync) {
+            boolean delta = !initialSync && !journal.changed.isEmpty();
+            buf.writeBoolean(delta);
+            if (delta) {
+                buf.writeVarInt(journal.changed.size());
+                for (ResourceLocation species : journal.changed) {
+                    buf.writeResourceLocation(species);
+                    SpeciesRecord.STREAM_CODEC.encode(buf, journal.entries.get(species));
+                }
+                journal.changed.clear();
+            } else {
+                STREAM_CODEC.encode(buf, journal);
+            }
+        }
+
+        @Override
+        public FishingJournalData read(IAttachmentHolder holder, RegistryFriendlyByteBuf buf,
+                                       @Nullable FishingJournalData previous) {
+            if (!buf.readBoolean()) return STREAM_CODEC.decode(buf);
+            FishingJournalData journal = previous == null ? empty() : previous;
+            int count = buf.readVarInt();
+            for (int i = 0; i < count; i++) {
+                journal.records.put(buf.readResourceLocation(), SpeciesRecord.STREAM_CODEC.decode(buf));
+            }
+            journal.revision++;
+            return journal;
+        }
+    };
 
     public static FishingJournalData empty() {
         return new FishingJournalData(Collections.emptyMap());
@@ -203,13 +267,14 @@ public record FishingJournalData(Map<ResourceLocation, SpeciesRecord> entries) {
     }
 
     /**
-     * Records a caught fish immutably and reports whether it unlocked a new species
+     * Updates one species on the server thread and reports whether it unlocked a new species
      * or broke the player's Longest and/or Heaviest personal record.
      */
     public RecordOutcome recordCatch(SpecimenData data) {
         ResourceLocation speciesId = data.sourceItem();
         SpeciesRecord prev = entries.get(speciesId);
-        Map<ResourceLocation, SpeciesRecord> nextMap = new HashMap<>(entries);
+        changed.add(speciesId);
+        revision++;
 
         List<FishVariant> initialVariants = data.variant().isVariant() ? List.of(data.variant()) : List.of();
         if (prev == null) {
@@ -222,8 +287,8 @@ public record FishingJournalData(Map<ResourceLocation, SpeciesRecord> entries) {
                     data.caughtGameDay(),
                     initialVariants
             );
-            nextMap.put(speciesId, created);
-            return new RecordOutcome(new FishingJournalData(nextMap), true, false, false);
+            records.put(speciesId, created);
+            return new RecordOutcome(this, true, false, false);
         }
 
         boolean brokeLength = data.lengthCm() > prev.bestLengthCm();
@@ -246,7 +311,7 @@ public record FishingJournalData(Map<ResourceLocation, SpeciesRecord> entries) {
                 prev.firstCaughtDay(),
                 mergedVariants
         );
-        nextMap.put(speciesId, updatedRecord);
-        return new RecordOutcome(new FishingJournalData(nextMap), false, brokeLength, brokeWeight);
+        records.put(speciesId, updatedRecord);
+        return new RecordOutcome(this, false, brokeLength, brokeWeight);
     }
 }

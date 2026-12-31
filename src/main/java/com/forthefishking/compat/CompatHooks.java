@@ -90,7 +90,7 @@ public final class CompatHooks {
                 Object value = components.get(type);
                 if (value instanceof Number number) {
                     float len = number.floatValue();
-                    if (len > 0.0f) {
+                    if (Float.isFinite(len) && len > 0.0f) {
                         return Optional.of(len);
                     }
                 }
@@ -103,7 +103,7 @@ public final class CompatHooks {
             CompoundTag tag = customData.copyTag();
             if (tag.contains("fish_length")) {
                 float len = tag.getFloat("fish_length");
-                if (len > 0.0f) {
+                if (Float.isFinite(len) && len > 0.0f) {
                     return Optional.of(len);
                 }
             }

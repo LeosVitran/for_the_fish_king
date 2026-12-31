@@ -35,7 +35,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -45,11 +44,11 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.common.ItemAbilities;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterItemDecorationsEvent;
@@ -58,6 +57,7 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.common.NeoForge;
 
 @Mod(value = ForTheFishKing.MOD_ID, dist = Dist.CLIENT)
@@ -65,7 +65,9 @@ public class ForTheFishKingClient {
 
     public ForTheFishKingClient(IEventBus modEventBus, ModContainer modContainer) {
         ModNetworking.setClientHandlers(
+                ForTheFishKingClient::clearRenderCaches,
                 CatchDecisionHud::onPendingCatchReceived,
+                CatchDecisionHud::onCatchResult,
                 CatchDecisionHud::onBiteHintReceived,
                 ForTheFishKingClient::onAquariumFeedReceived,
                 ClientReelingState::onStatePayload,
@@ -78,6 +80,7 @@ public class ForTheFishKingClient {
         modEventBus.addListener(ModKeyMappings::onRegisterKeyMappings);
         modEventBus.addListener(this::onRegisterGuiLayers);
         modEventBus.addListener(this::onRegisterRenderers);
+        modEventBus.addListener(this::onModelsBaked);
         modEventBus.addListener(this::onRegisterClientExtensions);
         modEventBus.addListener(this::onRegisterItemDecorations);
         modEventBus.addListener(this::onRegisterMenuScreens);
@@ -136,12 +139,13 @@ public class ForTheFishKingClient {
         CatchDecisionHud.onScreenMouseClick(event);
     }
 
-    private void onClientRightClickItem(PlayerInteractEvent.RightClickItem event) {
-        if (event.getLevel().isClientSide()
-                && ClientReelingState.shouldBlockRodRightClick()
-                && event.getItemStack().canPerformAction(ItemAbilities.FISHING_ROD_CAST)) {
+    // Cancel before MultiPlayerGameMode starts prediction and sends a use-item packet.
+    private void onClientRightClickItem(InputEvent.InteractionKeyMappingTriggered event) {
+        Player player = Minecraft.getInstance().player;
+        if (event.isUseItem() && player != null && ClientReelingState.shouldBlockRodRightClick()
+                && player.getItemInHand(event.getHand()).canPerformAction(ItemAbilities.FISHING_ROD_CAST)) {
+            event.setSwingHand(false);
             event.setCanceled(true);
-            event.setCancellationResult(InteractionResult.CONSUME);
         }
     }
 
@@ -279,10 +283,19 @@ public class ForTheFishKingClient {
         CatchDecisionHud.clear();
         SpecimenInspectHud.clear();
         ClientReelingState.clear();
+        clearRenderCaches();
+        AquariumInteractionHandler.clearAll();
+    }
+
+    private void onModelsBaked(ModelEvent.BakingCompleted event) {
+        clearRenderCaches();
+    }
+
+    private static void clearRenderCaches() {
         FishEntityResolver.clearCache();
         TrophyEntityRenderer.clearCache();
+        SpecimenMountRenderer.clearCache();
         AquariumEntityPool.clearCache();
         AquariumSwimSimulator.clearAll();
-        AquariumInteractionHandler.clearAll();
     }
 }

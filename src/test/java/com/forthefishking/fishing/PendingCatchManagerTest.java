@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalDouble;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -87,17 +86,13 @@ class PendingCatchManagerTest {
     @Test
     void biteHintTrackerConsumesOncePerHook() {
         BiteHintTracker tracker = new BiteHintTracker();
-        tracker.recordPreRoll(77, 0.992, FishTier.FISH_KING, 1000L);
+        CatchRoll first = tracker.getOrCreate(77, null, 2);
+        assertSame(first, tracker.getOrCreate(77, null, 0));
+        assertSame(first, tracker.take(77, null));
+        assertNotSame(first, tracker.take(77, null));
 
-        OptionalDouble first = tracker.consumePercentileForHook(77);
-        assertTrue(first.isPresent());
-        assertEquals(0.992, first.getAsDouble(), 1e-6);
-
-        // Consumed once: subsequent calls are empty
-        assertTrue(tracker.consumePercentileForHook(77).isEmpty());
-
-        tracker.recordPreRoll(88, 0.85, FishTier.LARGE, 1020L);
+        CatchRoll discarded = tracker.getOrCreate(88, null, 0);
         tracker.clearForHook(88);
-        assertTrue(tracker.consumePercentileForHook(88).isEmpty());
+        assertNotSame(discarded, tracker.take(88, null));
     }
 }

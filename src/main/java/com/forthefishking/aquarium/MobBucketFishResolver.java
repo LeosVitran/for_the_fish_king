@@ -80,14 +80,6 @@ public final class MobBucketFishResolver {
             }
         }
 
-        // 3. Fallback: accept any direct same-path item (if not a bucket/egg), or the bucket ID itself
-        // (FishEntityResolver Stage 4 resolves MobBucketItem directly back to its 3D EntityType!)
-        Optional<Item> directItem = BuiltInRegistries.ITEM.getOptional(entityId);
-        if (directItem.isPresent() && !(directItem.get() instanceof MobBucketItem)) {
-            return Optional.of(entityId);
-        }
-
-        ResourceLocation bucketId = BuiltInRegistries.ITEM.getKey(bucket);
-        return Optional.ofNullable(bucketId);
+        return Optional.empty();
     }
 }

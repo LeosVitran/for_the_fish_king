@@ -8,6 +8,7 @@ import com.forthefishking.core.FishVariant;
 import com.forthefishking.core.SpecimenData;
 import com.forthefishking.data.FishSpec;
 import com.forthefishking.mixin.EntityTrophyAccessor;
+import com.forthefishking.mixin.client.EntityRenderDispatcherAccessor;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -114,6 +115,7 @@ public final class AquariumEntityPool {
 
         Entity dummy = pooled.entity;
         EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
+        boolean prevShadows = ((EntityRenderDispatcherAccessor) dispatcher).forthefishking$shouldRenderShadow();
         poseStack.pushPose();
         try {
             advanceSwimmingState(pooled, level.getGameTime());
@@ -155,7 +157,7 @@ public final class AquariumEntityPool {
                     sourceItem, t.toString());
             return false;
         } finally {
-            dispatcher.setRenderShadow(true);
+            dispatcher.setRenderShadow(prevShadows);
             poseStack.popPose();
         }
     }

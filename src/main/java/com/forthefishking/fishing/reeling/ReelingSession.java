@@ -1,6 +1,6 @@
 package com.forthefishking.fishing.reeling;
 
-import com.forthefishking.core.SpecimenData;
+import com.forthefishking.config.ModServerConfig;
 import com.forthefishking.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -16,6 +16,7 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
+
 import java.util.List;
 import java.util.Random;
 import java.util.UUID;
@@ -30,19 +31,17 @@ public final class ReelingSession {
     private final boolean customHookSubclass;
     @Nullable
     private final List<ItemStack> preRolledDrops;
-    @Nullable
-    private final SpecimenData preBuiltSpecimen;
     private final ReelingProfile profile;
     private final ReelingPhysics.State state;
     private final Random random = new Random();
 
     private boolean reelingHeld;
     private float latestPlayerYaw;
-    private float latestPlayerPitch;
     private boolean abortRequested;
     private int syncTicker;
     private int audioTicker;
     private int idleNoInputTicks;
+    private int releasedTicks;
 
     public ReelingSession(
             UUID playerId,
@@ -50,23 +49,19 @@ public final class ReelingSession {
             InteractionHand rodHand,
             boolean customHookSubclass,
             @Nullable List<ItemStack> preRolledDrops,
-            @Nullable SpecimenData preBuiltSpecimen,
             ReelingProfile profile,
             float initialHookAngleRad,
-            float initialPlayerYaw,
-            float initialPlayerPitch
+            float initialPlayerYaw
     ) {
         this.playerId = playerId;
         this.hookEntityId = hookEntityId;
         this.rodHand = rodHand;
         this.customHookSubclass = customHookSubclass;
         this.preRolledDrops = preRolledDrops;
-        this.preBuiltSpecimen = preBuiltSpecimen;
         this.profile = profile;
         this.state = ReelingPhysics.State.initial(profile, initialHookAngleRad, random);
         this.reelingHeld = true; // The player just pressed right-click to set the hook
         this.latestPlayerYaw = initialPlayerYaw;
-        this.latestPlayerPitch = initialPlayerPitch;
     }
 
     public UUID playerId() {
@@ -90,11 +85,6 @@ public final class ReelingSession {
         return preRolledDrops;
     }
 
-    @Nullable
-    public SpecimenData preBuiltSpecimen() {
-        return preBuiltSpecimen;
-    }
-
     public ReelingProfile profile() {
         return profile;
     }
@@ -104,9 +94,9 @@ public final class ReelingSession {
     }
 
     public void updateInput(boolean reelingHeld, float yaw, float pitch, boolean abort) {
+        if (!Float.isFinite(yaw) || !Float.isFinite(pitch)) return;
         this.reelingHeld = reelingHeld;
         this.latestPlayerYaw = yaw;
-        this.latestPlayerPitch = pitch;
         if (abort) {
             this.abortRequested = true;
         }
@@ -118,11 +108,8 @@ public final class ReelingSession {
     }
 
     public ReelingPhysics.StepResult tick(ServerLevel level, ServerPlayer player, FishingHook hook) {
-        // Fallback safety if client stops sending input packets (keep using live player yaw)
-        idleNoInputTicks++;
-        if (idleNoInputTicks > 10) {
-            latestPlayerYaw = player.getYRot();
-            latestPlayerPitch = player.getXRot();
+        if (advanceInput(player.getYRot(), ModServerConfig.REELING_IDLE_SECONDS.get() * 20)) {
+            return ReelingPhysics.StepResult.ESCAPED;
         }
 
         double hookDx = hook.getX() - player.getX();
@@ -142,6 +129,15 @@ public final class ReelingSession {
         emitFightParticlesAndSounds(level, player, hook);
 
         return result;
+    }
+
+    boolean advanceInput(float fallbackYaw, int idleLimit) {
+        if (++idleNoInputTicks > 10) {
+            reelingHeld = false;
+            latestPlayerYaw = fallbackYaw;
+        }
+        releasedTicks = reelingHeld ? 0 : releasedTicks + 1;
+        return releasedTicks >= idleLimit;
     }
 
     public boolean shouldSyncToClientNow() {

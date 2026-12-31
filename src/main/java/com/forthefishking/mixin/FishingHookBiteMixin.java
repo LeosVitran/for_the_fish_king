@@ -70,8 +70,9 @@ public abstract class FishingHookBiteMixin {
         if (self.level().isClientSide()) {
             return;
         }
-        if (ReelingManager.INSTANCE.onHookRetrieveAttempt(self, rodStack, this.nibble, this.luck)) {
-            cir.setReturnValue(0);
+        int result = ReelingManager.INSTANCE.onHookRetrieveAttempt(self, rodStack, this.nibble, this.luck);
+        if (result >= 0) {
+            cir.setReturnValue(result);
         }
     }
 

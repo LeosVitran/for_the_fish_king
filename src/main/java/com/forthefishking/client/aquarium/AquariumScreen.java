@@ -154,7 +154,8 @@ public class AquariumScreen extends AbstractContainerScreen<AquariumMenu> {
                 int rowIdx = i - scrollOffset;
                 AquariumFishEntry entry = fish.get(i);
                 int rowY = y + LIST_TOP + rowIdx * ROW_H;
-                renderFishRow(graphics, entry, x + 11, rowY, PANEL_W - 22, mouseX, mouseY, hasBag);
+                renderFishRow(graphics, entry, x + 11, rowY, PANEL_W - 22, mouseX, mouseY, hasBag,
+                        aquarium.getSwimmingFish().contains(entry));
             }
         }
 
@@ -199,7 +200,8 @@ public class AquariumScreen extends AbstractContainerScreen<AquariumMenu> {
             int rw,
             int mouseX,
             int mouseY,
-            boolean hasBag
+            boolean hasBag,
+            boolean swimming
     ) {
         SpecimenData data = entry.liveFish().specimen();
         int rowH = ROW_H - 2;
@@ -228,6 +230,9 @@ public class AquariumScreen extends AbstractContainerScreen<AquariumMenu> {
         String angler = data.catcherName().isEmpty() ? "?" : data.catcherName();
         Component sub = Component.literal(data.formattedLength() + " · " + data.formattedWeight() + " · " + angler)
                 .withStyle(ChatFormatting.GRAY);
+        if (!swimming) {
+            sub = Component.translatable("screen.forthefishking.aquarium.relocate").withStyle(ChatFormatting.YELLOW);
+        }
         graphics.drawString(this.font, sub, rx + 25, ry + 13, 0xAABBCC, false);
 
         // Extract button
@@ -269,9 +274,10 @@ public class AquariumScreen extends AbstractContainerScreen<AquariumMenu> {
                     int rowIdx = i - scrollOffset;
                     int btnY = this.topPos + LIST_TOP + rowIdx * ROW_H + 4;
                     if (mouseX >= btnX && mouseX <= btnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH) {
+                        if (!playerHasEmptyBag()) return true;
                         AquariumFishEntry entry = fish.get(i);
                         PacketDistributor.sendToServer(new C2SAquariumExtractFishPayload(
-                                this.menu.getControllerPos(), entry.entryId()
+                                this.menu.containerId, this.menu.getControllerPos(), entry.entryId()
                         ));
                         if (this.minecraft != null && this.minecraft.player != null) {
                             this.minecraft.player.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.5f, 1.1f);

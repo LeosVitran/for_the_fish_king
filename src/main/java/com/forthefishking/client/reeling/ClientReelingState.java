@@ -55,6 +55,8 @@ public final class ClientReelingState {
     private static float counterBonus;
     private static FishTier tier = FishTier.COMMON;
     private static int activeTicks;
+    private static int ticksWithoutSync;
+    private static int ticksWithoutHook;
 
     // First-person rod animation state (smoothed across ticks for silky 144Hz rendering + release ease-out)
     private static float rodLift;
@@ -93,6 +95,8 @@ public final class ClientReelingState {
         }
 
         boolean newlyStarted = !active || hookEntityId != payload.hookEntityId();
+        ticksWithoutSync = 0;
+        if (newlyStarted) ticksWithoutHook = 0;
         active = true;
         waitingForRightClickRelease = false;
         hookEntityId = payload.hookEntityId();
@@ -148,9 +152,7 @@ public final class ClientReelingState {
 
         if (!active) {
             Minecraft mc = Minecraft.getInstance();
-            if (waitingForRightClickRelease && !mc.options.keyUse.isDown()) {
-                waitingForRightClickRelease = false;
-            }
+            updateReleaseGuard(mc.options.keyUse.isDown());
             // Smoothly ease the first-person rod back to rest after landing/snapping
             rodLift *= 0.68f;
             if (rodLift < 0.005f) rodLift = 0.0f;
@@ -171,6 +173,8 @@ public final class ClientReelingState {
             return;
         }
 
+        if (mc.isPaused()) return;
+        if (!checkSession(player.fishing != null && player.fishing.getId() == hookEntityId)) return;
         activeTicks++;
         if (hookSetWhipTicks > 0) {
             hookSetWhipTicks--;
@@ -243,6 +247,18 @@ public final class ClientReelingState {
         } else {
             inputSyncCooldown--;
         }
+    }
+
+    static void updateReleaseGuard(boolean useDown) {
+        if (!useDown) waitingForRightClickRelease = false;
+    }
+
+    static boolean checkSession(boolean matchingHook) {
+        ticksWithoutHook = matchingHook ? 0 : ticksWithoutHook + 1;
+        if (++ticksWithoutSync <= 80 && ticksWithoutHook <= 10) return true;
+        waitingForRightClickRelease = true;
+        resetActiveKeepPoseEaseOut();
+        return false;
     }
 
     public static boolean isLocalPlayerReeling() {

@@ -36,10 +36,8 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.MenuProvider;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.MobBucketItem;
@@ -56,6 +54,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.UUID;
@@ -65,7 +64,7 @@ import java.util.UUID;
  * Stores all fish purely as lightweight {@link AquariumFishEntry} records — NEVER spawns server-side
  * {@code WaterAnimal} entities, avoiding all AI conflicts and TPS overhead.
  */
-public class AquariumBlockEntity extends BlockEntity implements MenuProvider {
+public class AquariumBlockEntity extends BlockEntity {
     private static final String TAG_FISH_LIST = "FishList";
     private static final String TAG_VALID = "Valid";
     private static final String TAG_FAILURE = "Failure";
@@ -91,7 +90,13 @@ public class AquariumBlockEntity extends BlockEntity implements MenuProvider {
     private AquariumGeometry.Result geometry;
     private long lastFeedGameTime = -1000L;
     private Vec3 lastFeedPos = Vec3.ZERO;
-    private int serverTickCounter = 0;
+    private long lastScan = Long.MIN_VALUE;
+    private boolean geometryDirty = true;
+    private final List<AquariumFishEntry> roster = Collections.unmodifiableList(fishList);
+    private List<AquariumFishEntry> swimming = List.of();
+    private boolean residentsDirty = true;
+    private int previousCapacity = -1;
+    private Map<ResourceLocation, FishSpec> previousSpecs;
 
     public AquariumBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.AQUARIUM_CONTROLLER.get(), pos, state);
@@ -103,7 +108,23 @@ public class AquariumBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public List<AquariumFishEntry> getFishList() {
-        return Collections.unmodifiableList(fishList);
+        return roster;
+    }
+
+    /** Incompatible residents remain in the roster, including after a tank rebuild. */
+    public List<AquariumFishEntry> getSwimmingFish() {
+        Map<ResourceLocation, FishSpec> specs = FishSpecManager.INSTANCE.getAllSpecs();
+        int capacity = getMaxFishCapacity();
+        if (residentsDirty || previousCapacity != capacity || previousSpecs != specs) {
+            swimming = fishList.stream()
+                    .filter(entry -> LiveFishBagItem.resolveHabitat(entry.liveFish()) == geometry.habitat())
+                    .filter(entry -> geometry.canFitBlocks(LiveFishBagItem.displayLength(entry.liveFish())))
+                    .limit(capacity).toList();
+            previousCapacity = capacity;
+            previousSpecs = specs;
+            residentsDirty = false;
+        }
+        return swimming;
     }
 
     public int getFishCount() {
@@ -134,23 +155,27 @@ public class AquariumBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, AquariumBlockEntity be) {
-        be.serverTickCounter++;
-        if (be.serverTickCounter == 1 || be.serverTickCounter % REVALIDATE_INTERVAL_TICKS == 0) {
+        if (be.geometryDirty || Math.floorMod(level.getGameTime() + pos.hashCode(), REVALIDATE_INTERVAL_TICKS) == 0) {
             be.revalidateGeometry();
         }
     }
 
+    public void markGeometryDirty() {
+        geometryDirty = true;
+    }
+
     public void revalidateGeometry() {
-        if (this.level == null) {
-            return;
-        }
+        if (level == null || level.isClientSide() || lastScan == level.getGameTime()) return;
+        lastScan = level.getGameTime();
+        geometryDirty = false;
         int maxSide = ModServerConfig.MAX_AQUARIUM_SIDE.get();
         int maxVolume = ModServerConfig.MAX_AQUARIUM_VOLUME.get();
         AquariumGeometry.Result detected = AquariumGeometry.detect(this.level, this.worldPosition, maxSide, maxVolume);
         boolean changed = !detected.equals(this.geometry);
-        this.geometry = detected;
-        syncSpatialRegistration();
         if (changed) {
+            this.geometry = detected;
+            residentsDirty = true;
+            syncSpatialRegistration();
             setChanged();
             syncToClients();
         }
@@ -167,10 +192,6 @@ public class AquariumBlockEntity extends BlockEntity implements MenuProvider {
         }
     }
 
-    /**
-     * Central server-authoritative interaction router invoked from both the controller block
-     * and glass-shell proxy packets.
-     */
     public boolean handleServerInteraction(
             ServerPlayer player,
             InteractionHand hand,
@@ -181,14 +202,15 @@ public class AquariumBlockEntity extends BlockEntity implements MenuProvider {
             return false;
         }
 
-        // Always revalidate before any mutation so stale geometry can never accept fish
+        // Reuse the scan if another interaction already refreshed this tick.
         revalidateGeometry();
+        if (!AquariumInteractionHandler.canAccess(player, this, clickedPos)) return false;
 
         ItemStack held = player.getItemInHand(hand);
 
         // 1. Sneak + empty hand -> Open Aquarium Management Screen
         if (player.isShiftKeyDown() && held.isEmpty()) {
-            player.openMenu(this, buf -> buf.writeBlockPos(this.worldPosition));
+            openManagementMenu(player, clickedPos);
             return true;
         }
 
@@ -220,7 +242,7 @@ public class AquariumBlockEntity extends BlockEntity implements MenuProvider {
 
         // 4. Empty Live Fish Bag -> Scoop the crosshair-aimed fish (or fallback to last fish)
         if (held.getItem() instanceof EmptyLiveFishBagItem) {
-            return tryExtractFish(player, aimedEntryId, true);
+            return tryExtractFish(player, aimedEntryId);
         }
 
         // 5. Fish Food -> Ornamental feeding attraction (no stat mutation in v1.1)
@@ -230,7 +252,7 @@ public class AquariumBlockEntity extends BlockEntity implements MenuProvider {
 
         // 6. Direct right-click on controller with empty hand -> show quick status or open screen
         if (clickedPos.equals(this.worldPosition) && held.isEmpty()) {
-            player.openMenu(this, buf -> buf.writeBlockPos(this.worldPosition));
+            openManagementMenu(player, clickedPos);
             return true;
         }
 
@@ -238,6 +260,7 @@ public class AquariumBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public boolean tryInsertLiveFish(ServerPlayer player, LiveFishData liveData) {
+        if (geometryDirty) return false;
         if (!geometry.valid()) {
             sendInvalidGeometryMessage(player);
             return false;
@@ -260,13 +283,14 @@ public class AquariumBlockEntity extends BlockEntity implements MenuProvider {
             return false;
         }
 
-        if (!geometry.canFitFish(specimen.lengthCm())) {
-            float fishBlocks = FishSpec.computeMetricLengthBlocks(specimen.lengthCm());
+        float fishBlocks = LiveFishBagItem.displayLength(liveData);
+        if (!geometry.canFitBlocks(fishBlocks)) {
+            int reqTurn = (int) Math.ceil(AquariumGeometry.requiredTurningSpan(fishBlocks));
             int reqHoriz = (int) Math.ceil(AquariumGeometry.requiredHorizontalSpan(fishBlocks));
             int reqHeight = (int) Math.ceil(AquariumGeometry.requiredHeight(fishBlocks));
             player.displayClientMessage(Component.translatable(
                     "aquarium.forthefishking.msg.too_small",
-                    specimen.formattedLength(), reqHoriz, reqHeight
+                    specimen.formattedLength(), reqHoriz, reqTurn, reqHeight
             ).withStyle(ChatFormatting.RED), true);
             return false;
         }
@@ -274,6 +298,7 @@ public class AquariumBlockEntity extends BlockEntity implements MenuProvider {
         long now = this.level != null ? this.level.getGameTime() : 0L;
         AquariumFishEntry entry = AquariumFishEntry.create(liveData, now, fishList.size());
         fishList.add(entry);
+        residentsDirty = true;
         setChanged();
         syncToClients();
 
@@ -302,6 +327,13 @@ public class AquariumBlockEntity extends BlockEntity implements MenuProvider {
         }
 
         ResourceLocation fishItemId = fishIdOpt.get();
+        // A bag stores a specimen, not arbitrary mob NBT. Require deliberate conversion for custom data.
+        if (!player.isShiftKeyDown() && (!bucketStack.getComponentsPatch().isEmpty()
+                || !fishItemId.getNamespace().equals("minecraft"))) {
+            player.displayClientMessage(Component.translatable("aquarium.forthefishking.msg.confirm_bucket")
+                    .withStyle(ChatFormatting.YELLOW), true);
+            return true;
+        }
         FishSpec spec = FishSpecManager.INSTANCE.resolve(fishItemId);
         double luck = Math.max(0.0, player.getLuck());
         FishMeasurementMath.Measurement measurement = FishMeasurementMath.roll(spec, RANDOM, luck);
@@ -339,7 +371,15 @@ public class AquariumBlockEntity extends BlockEntity implements MenuProvider {
         return true;
     }
 
-    public boolean tryExtractFish(ServerPlayer player, @Nullable UUID preferredEntryId, boolean consumeEmptyBag) {
+    static int extractionIndex(List<AquariumFishEntry> entries, @Nullable UUID target) {
+        if (target == null) return entries.size() - 1;
+        for (int i = 0; i < entries.size(); i++) {
+            if (target.equals(entries.get(i).entryId())) return i;
+        }
+        return -1;
+    }
+
+    public boolean tryExtractFish(ServerPlayer player, @Nullable UUID preferredEntryId) {
         if (!(this.level instanceof ServerLevel serverLevel)) {
             return false;
         }
@@ -349,26 +389,21 @@ public class AquariumBlockEntity extends BlockEntity implements MenuProvider {
             return true;
         }
 
-        int targetIndex = -1;
-        if (preferredEntryId != null) {
-            for (int i = 0; i < fishList.size(); i++) {
-                if (fishList.get(i).entryId().equals(preferredEntryId)) {
-                    targetIndex = i;
-                    break;
-                }
-            }
-        }
+        int targetIndex = extractionIndex(fishList, preferredEntryId);
         if (targetIndex < 0) {
-            targetIndex = fishList.size() - 1;
+            player.displayClientMessage(Component.translatable("aquarium.forthefishking.msg.stale"), true);
+            syncToClients();
+            return true;
         }
 
-        if (consumeEmptyBag && !consumeEmptyLiveBag(player)) {
+        if (!consumeEmptyLiveBag(player)) {
             player.displayClientMessage(Component.translatable("aquarium.forthefishking.msg.need_empty_bag")
                     .withStyle(ChatFormatting.YELLOW), true);
             return true;
         }
 
         AquariumFishEntry removed = fishList.remove(targetIndex);
+        residentsDirty = true;
         setChanged();
         syncToClients();
 
@@ -394,7 +429,7 @@ public class AquariumBlockEntity extends BlockEntity implements MenuProvider {
             sendInvalidGeometryMessage(player);
             return true;
         }
-        if (fishList.isEmpty()) {
+        if (getSwimmingFish().isEmpty()) {
             player.displayClientMessage(Component.translatable("aquarium.forthefishking.msg.empty")
                     .withStyle(ChatFormatting.GRAY), true);
             return true;
@@ -496,6 +531,7 @@ public class AquariumBlockEntity extends BlockEntity implements MenuProvider {
         }
         List<AquariumFishEntry> copy = List.copyOf(fishList);
         fishList.clear();
+        residentsDirty = true;
         setChanged();
         for (AquariumFishEntry entry : copy) {
             ItemStack bag = LiveFishBagItem.createStack(entry.liveFish());
@@ -541,6 +577,7 @@ public class AquariumBlockEntity extends BlockEntity implements MenuProvider {
         super.loadAdditional(tag, registries);
 
         fishList.clear();
+        residentsDirty = true;
         if (tag.contains(TAG_FISH_LIST)) {
             FISH_LIST_CODEC.parse(NbtOps.INSTANCE, tag.get(TAG_FISH_LIST))
                     .resultOrPartial(err -> ForTheFishKing.LOGGER.error("Failed to load aquarium fish list at {}: {}", worldPosition, err))
@@ -613,13 +650,12 @@ public class AquariumBlockEntity extends BlockEntity implements MenuProvider {
         }
     }
 
-    @Override
-    public Component getDisplayName() {
-        return Component.translatable("block.forthefishking.aquarium_controller");
-    }
-
-    @Override
-    public @Nullable AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
-        return new AquariumMenu(containerId, playerInventory, this.worldPosition);
+    private void openManagementMenu(ServerPlayer player, BlockPos anchor) {
+        player.openMenu(new SimpleMenuProvider(
+                (id, inv, owner) -> new AquariumMenu(id, inv, worldPosition, anchor),
+                Component.translatable("block.forthefishking.aquarium_controller")), buf -> {
+            buf.writeBlockPos(worldPosition);
+            buf.writeBlockPos(anchor);
+        });
     }
 }

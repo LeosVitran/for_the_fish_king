@@ -1,13 +1,13 @@
 package com.forthefishking.network;
 
 import com.forthefishking.aquarium.AquariumBlockEntity;
+import com.forthefishking.aquarium.AquariumInteractionHandler;
 import com.forthefishking.data.FishSpecManager;
 import com.forthefishking.fishing.BiteHintTracker;
 import com.forthefishking.fishing.PendingCatchManager;
 import com.forthefishking.fishing.reeling.ReelingManager;
-import net.minecraft.core.BlockPos;
+import com.forthefishking.menu.AquariumMenu;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
@@ -23,9 +23,11 @@ import java.util.function.Consumer;
  * Keeps zero direct imports of client-only classes for dedicated-server safety.
  */
 public final class ModNetworking {
-    private static final String PROTOCOL_VERSION = "3";
+    private static final String PROTOCOL_VERSION = "4";
 
+    private static volatile Runnable clientSpecsChanged = () -> {};
     private static volatile Consumer<S2CPendingCatchPayload> clientPendingCatchHandler = payload -> {};
+    private static volatile Consumer<S2CCatchResultPayload> clientCatchResultHandler = payload -> {};
     private static volatile Consumer<S2CBiteHintPayload> clientBiteHintHandler = payload -> {};
     private static volatile Consumer<S2CAquariumFeedPayload> clientAquariumFeedHandler = payload -> {};
     private static volatile Consumer<S2CReelingStatePayload> clientReelingStateHandler = payload -> {};
@@ -73,13 +75,17 @@ public final class ModNetworking {
     }
 
     public static void setClientHandlers(
+            Runnable specsChanged,
             Consumer<S2CPendingCatchPayload> pendingCatchHandler,
+            Consumer<S2CCatchResultPayload> catchResultHandler,
             Consumer<S2CBiteHintPayload> biteHintHandler,
             Consumer<S2CAquariumFeedPayload> aquariumFeedHandler,
             Consumer<S2CReelingStatePayload> reelingStateHandler,
             Consumer<S2CReelingOutcomePayload> reelingOutcomeHandler
     ) {
+        clientSpecsChanged = specsChanged;
         clientPendingCatchHandler = pendingCatchHandler != null ? pendingCatchHandler : payload -> {};
+        clientCatchResultHandler = catchResultHandler;
         clientBiteHintHandler = biteHintHandler != null ? biteHintHandler : payload -> {};
         clientAquariumFeedHandler = aquariumFeedHandler != null ? aquariumFeedHandler : payload -> {};
         clientReelingStateHandler = reelingStateHandler != null ? reelingStateHandler : payload -> {};
@@ -100,6 +106,9 @@ public final class ModNetworking {
                 S2CPendingCatchPayload.STREAM_CODEC,
                 ModNetworking::handlePendingCatch
         );
+
+        registrar.playToClient(S2CCatchResultPayload.TYPE, S2CCatchResultPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> clientCatchResultHandler.accept(payload)));
 
         registrar.playToClient(
                 S2CBiteHintPayload.TYPE,
@@ -156,7 +165,10 @@ public final class ModNetworking {
     }
 
     private static void handleSyncFishSpecs(S2CSyncFishSpecsPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> FishSpecManager.INSTANCE.replaceFromServerSync(payload.specs()));
+        context.enqueueWork(() -> {
+            FishSpecManager.INSTANCE.replaceFromServerSync(payload.specs());
+            clientSpecsChanged.run();
+        });
     }
 
     private static void handlePendingCatch(S2CPendingCatchPayload payload, IPayloadContext context) {
@@ -204,48 +216,19 @@ public final class ModNetworking {
 
     private static void handleAquariumExtractFish(C2SAquariumExtractFishPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (!(context.player() instanceof ServerPlayer serverPlayer)) {
-                return;
-            }
-            BlockPos pos = payload.controllerPos();
-            if (!serverPlayer.level().isLoaded(pos)) {
-                return;
-            }
-            if (serverPlayer.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > 169.0) {
-                return;
-            }
-            BlockEntity be = serverPlayer.level().getBlockEntity(pos);
-            if (be instanceof AquariumBlockEntity aquarium) {
-                aquarium.tryExtractFish(serverPlayer, payload.entryId(), true);
-            }
+            if (!(context.player() instanceof ServerPlayer player)
+                    || !(player.containerMenu instanceof AquariumMenu menu)
+                    || menu.containerId != payload.containerId()
+                    || !menu.getControllerPos().equals(payload.controllerPos()) || !menu.stillValid(player)) return;
+            AquariumBlockEntity aquarium = menu.getBlockEntity();
+            if (aquarium != null) aquarium.tryExtractFish(player, payload.entryId());
         });
     }
 
     private static void handleAquariumInteract(C2SAquariumInteractPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (!(context.player() instanceof ServerPlayer serverPlayer)) {
-                return;
-            }
-            BlockPos controllerPos = payload.controllerPos();
-            BlockPos clickedPos = payload.clickedPos();
-            if (!serverPlayer.level().isLoaded(controllerPos) || !serverPlayer.level().isLoaded(clickedPos)) {
-                return;
-            }
-            if (serverPlayer.distanceToSqr(clickedPos.getX() + 0.5, clickedPos.getY() + 0.5, clickedPos.getZ() + 0.5) > 64.0) {
-                return;
-            }
-            BlockEntity be = serverPlayer.level().getBlockEntity(controllerPos);
-            if (be instanceof AquariumBlockEntity aquarium) {
-                boolean validTarget = clickedPos.equals(controllerPos)
-                        || aquarium.getGeometry().isOnShell(clickedPos);
-                if (validTarget) {
-                    aquarium.handleServerInteraction(
-                            serverPlayer,
-                            payload.hand(),
-                            clickedPos,
-                            payload.aimedEntryId().orElse(null)
-                    );
-                }
+            if (context.player() instanceof ServerPlayer player) {
+                AquariumInteractionHandler.rememberAim(player, payload);
             }
         });
     }

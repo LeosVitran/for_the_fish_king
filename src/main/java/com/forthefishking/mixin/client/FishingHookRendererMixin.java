@@ -4,6 +4,8 @@ import com.forthefishking.client.reeling.ClientReelingState;
 import com.forthefishking.client.reeling.DynamicFishingRodRenderer;
 import com.forthefishking.client.reeling.FirstPersonRodKinematics;
 import com.forthefishking.fishing.reeling.ReelingPhysics;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
@@ -28,7 +30,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -76,7 +77,7 @@ public abstract class FishingHookRendererMixin extends EntityRenderer<FishingHoo
             CallbackInfoReturnable<Vec3> cir
     ) {
         Minecraft mc = Minecraft.getInstance();
-        if (!mc.options.getCameraType().isFirstPerson()) {
+        if (!mc.options.getCameraType().isFirstPerson() || !DynamicFishingRodRenderer.useDynamicRod(player)) {
             return;
         }
         if (player == mc.player && player instanceof LocalPlayer localPlayer && localPlayer.fishing != null) {
@@ -101,6 +102,11 @@ public abstract class FishingHookRendererMixin extends EntityRenderer<FishingHoo
             int packedLight,
             CallbackInfo ci
     ) {
+        if (!DynamicFishingRodRenderer.useDynamicRod(entity.getPlayerOwner())) {
+            this.forthefishking$activeHook = null;
+            this.forthefishking$activeVisual = null;
+            return;
+        }
         this.forthefishking$activeHook = entity;
         this.forthefishking$activeBuffer = buffer;
         this.forthefishking$activeLight = packedLight;
@@ -131,7 +137,7 @@ public abstract class FishingHookRendererMixin extends EntityRenderer<FishingHoo
         this.forthefishking$drewRibbonThisFrame = false;
     }
 
-    @Redirect(
+    @WrapOperation(
             method = "render(Lnet/minecraft/world/entity/projectile/FishingHook;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
             at = @At(
                     value = "INVOKE",
@@ -145,9 +151,14 @@ public abstract class FishingHookRendererMixin extends EntityRenderer<FishingHoo
             VertexConsumer ignoredLineStrip,
             PoseStack.Pose pose,
             float t,
-            float nextT
+            float nextT,
+            Operation<Void> original
     ) {
-        if (this.forthefishking$drewRibbonThisFrame || this.forthefishking$activeBuffer == null || this.forthefishking$activeHook == null) {
+        if (this.forthefishking$activeBuffer == null || this.forthefishking$activeHook == null) {
+            original.call(dx, dy, dz, ignoredLineStrip, pose, t, nextT);
+            return;
+        }
+        if (this.forthefishking$drewRibbonThisFrame) {
             return;
         }
         this.forthefishking$drewRibbonThisFrame = true;

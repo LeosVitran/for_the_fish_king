@@ -29,6 +29,7 @@ public final class AquariumGeometry {
     public enum ValidationFailure {
         NONE("none"),
         NO_FLUID_FOUND("no_fluid"),
+        UNLOADED("unloaded"),
         MIXED_FLUID("mixed_fluid"),
         EXCEEDS_MAX_SIDE("exceeds_max_side"),
         EXCEEDS_MAX_VOLUME("exceeds_max_volume"),
@@ -125,10 +126,11 @@ public final class AquariumGeometry {
             if (!inShellBox) {
                 return false;
             }
-            boolean inInterior = x >= minInterior.getX() && x <= maxInterior.getX()
-                    && y >= minInterior.getY() && y <= maxInterior.getY()
-                    && z >= minInterior.getZ() && z <= maxInterior.getZ();
-            return !inInterior;
+            // Only faces touch the interior. A decorative corner can belong to several tanks.
+            int outside = (x < minInterior.getX() || x > maxInterior.getX() ? 1 : 0)
+                    + (y < minInterior.getY() || y > maxInterior.getY() ? 1 : 0)
+                    + (z < minInterior.getZ() || z > maxInterior.getZ() ? 1 : 0);
+            return outside == 1;
         }
 
         /**
@@ -136,11 +138,15 @@ public final class AquariumGeometry {
          * requires horizontal span >= 1.6x fish length and height >= max(1.0, 0.55x fish length).
          */
         public boolean canFitFish(float lengthCm) {
+            return canFitBlocks(FishSpec.computeMetricLengthBlocks(lengthCm));
+        }
+
+        public boolean canFitBlocks(float fishBlocks) {
             if (!valid) {
                 return false;
             }
-            float fishBlocks = FishSpec.computeMetricLengthBlocks(lengthCm);
             return maxHorizontalSpan() >= requiredHorizontalSpan(fishBlocks)
+                    && Math.min(sizeX(), sizeZ()) >= requiredTurningSpan(fishBlocks)
                     && sizeY() >= requiredHeight(fishBlocks);
         }
 
@@ -153,10 +159,17 @@ public final class AquariumGeometry {
         }
     }
 
+    private static final Direction[] DIRECTIONS = Direction.values();
+
     private AquariumGeometry() {}
 
     public static float requiredHorizontalSpan(float fishLengthBlocks) {
         return fishLengthBlocks * 1.6f;
+    }
+
+    /** Room to turn across the short side, including the swim simulator's end margins. */
+    public static float requiredTurningSpan(float fishLengthBlocks) {
+        return fishLengthBlocks + 0.12f;
     }
 
     public static float requiredHeight(float fishLengthBlocks) {
@@ -183,7 +196,9 @@ public final class AquariumGeometry {
         if (level == null || controllerPos == null) {
             return Result.invalid(ValidationFailure.NO_FLUID_FOUND, controllerPos, BlockPos.ZERO);
         }
-        return detect(new LevelCellSampler(level), controllerPos, maxSide, maxVolume);
+        LevelCellSampler sampler = new LevelCellSampler(level);
+        Result result = detect(sampler, controllerPos, maxSide, maxVolume);
+        return sampler.unloaded == null ? result : Result.invalid(ValidationFailure.UNLOADED, sampler.unloaded, controllerPos);
     }
 
     public static Result detect(CellSampler sampler, BlockPos controllerPos, int maxSide, int maxVolume) {
@@ -194,7 +209,7 @@ public final class AquariumGeometry {
         BlockPos seedPos = null;
         FishHabitat habitat = null;
 
-        for (Direction dir : Direction.values()) {
+        for (Direction dir : DIRECTIONS) {
             BlockPos neighbor = controllerPos.relative(dir);
             FishHabitat found = sampler.fluidHabitatAt(neighbor);
             if (found != null) {
@@ -237,7 +252,7 @@ public final class AquariumGeometry {
 
         while (!queue.isEmpty()) {
             BlockPos cur = queue.poll();
-            for (Direction dir : Direction.values()) {
+            for (Direction dir : DIRECTIONS) {
                 BlockPos next = cur.relative(dir);
                 if (visited.contains(next)) {
                     continue;
@@ -374,9 +389,23 @@ public final class AquariumGeometry {
         return state.isSolidRender(level, pos) || Block.isShapeFullBlock(state.getCollisionShape(level, pos));
     }
 
-    private record LevelCellSampler(Level level) implements CellSampler {
+    private static final class LevelCellSampler implements CellSampler {
+        private final Level level;
+        private BlockPos unloaded;
+
+        LevelCellSampler(Level level) {
+            this.level = level;
+        }
+
+        private boolean available(BlockPos pos) {
+            if (level.isLoaded(pos)) return true;
+            unloaded = pos;
+            return false;
+        }
+
         @Override
         public @Nullable FishHabitat fluidHabitatAt(BlockPos pos) {
+            if (!available(pos)) return null;
             BlockState state = level.getBlockState(pos);
             FluidState fluid = state.getFluidState();
             if (fluid.isEmpty()) {
@@ -397,11 +426,12 @@ public final class AquariumGeometry {
 
         @Override
         public boolean isShellBlock(BlockPos pos) {
-            return isValidShellBlock(level, pos, level.getBlockState(pos));
+            return available(pos) && isValidShellBlock(level, pos, level.getBlockState(pos));
         }
 
         @Override
         public int decorPointsAt(BlockPos pos, FishHabitat habitat) {
+            if (!available(pos)) return 0;
             BlockState state = level.getBlockState(pos);
             if (habitat == FishHabitat.WATER) {
                 if (state.is(Blocks.SEAGRASS) || state.is(Blocks.TALL_SEAGRASS)

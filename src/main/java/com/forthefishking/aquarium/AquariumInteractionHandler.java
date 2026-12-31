@@ -12,9 +12,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MobBucketItem;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -31,7 +32,7 @@ import java.util.function.Function;
 /**
  * Spatial index and glass-shell interaction proxy for multiblock aquariums.
  * Allows players to insert/scoop/feed fish or open the management screen by right-clicking
- * ANY glass pane forming an aquarium's outer shell without ever hijacking bucket placement elsewhere.
+ * any glass block forming an aquarium's outer shell without ever hijacking bucket placement elsewhere.
  */
 public final class AquariumInteractionHandler {
     private static final Map<Level, Map<BlockPos, AquariumGeometry.Result>> AQUARIUMS_BY_LEVEL =
@@ -113,59 +114,77 @@ public final class AquariumInteractionHandler {
         return player.isShiftKeyDown() && held.isEmpty();
     }
 
-    @SubscribeEvent
+    // Sent before vanilla use-on. A hint is never authorization to change the tank.
+    private record Aim(C2SAquariumInteractPayload payload, Level level, long tick) {}
+    private static final Map<ServerPlayer, Aim> AIM = new WeakHashMap<>();
+
+    public static void rememberAim(ServerPlayer player, C2SAquariumInteractPayload payload) {
+        if (!player.isSpectator() && player.getItemInHand(payload.hand()).getItem() instanceof EmptyLiveFishBagItem) {
+            AIM.put(player, new Aim(payload, player.level(), player.level().getGameTime()));
+        }
+    }
+
+    public static boolean canAccess(Player player, AquariumBlockEntity aquarium, BlockPos anchor) {
+        Level level = player.level();
+        BlockPos controller = aquarium.getBlockPos();
+        if (player.isSpectator() || !player.isAlive() || player.isRemoved() || aquarium.isRemoved()
+                || aquarium.getLevel() != level || !level.isLoaded(controller) || !level.isLoaded(anchor)
+                || level.getBlockEntity(controller) != aquarium || !player.canInteractWithBlock(anchor, 1.0)
+                || !level.mayInteract(player, anchor) || !level.mayInteract(player, controller)) return false;
+        return controller.equals(anchor) || (aquarium.getGeometry().isOnShell(anchor)
+                && AquariumGeometry.isGlassBlock(level.getBlockState(anchor)));
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         Level level = event.getLevel();
         Player player = event.getEntity();
-        BlockPos clickedPos = event.getPos();
+        BlockPos clicked = event.getPos();
         InteractionHand hand = event.getHand();
         ItemStack held = event.getItemStack();
+        Aim aim = player instanceof ServerPlayer server ? AIM.remove(server) : null;
+        if (event.isCanceled() || event.getUseBlock() == TriState.FALSE || event.getUseItem() == TriState.FALSE
+                || player.isSpectator() || !level.isLoaded(clicked)) return;
+        BlockState clickedState = level.getBlockState(clicked);
+        boolean controller = clickedState.getBlock() instanceof AquariumControllerBlock;
+        if (!controller && !AquariumGeometry.isGlassBlock(clickedState)) return;
+        if (!(controller && held.isEmpty()) && !isAquariumAction(player, held)) return;
 
-        BlockState clickedState = level.getBlockState(clickedPos);
-        boolean isController = clickedState.getBlock() instanceof AquariumControllerBlock;
-        boolean isGlass = !isController && AquariumGeometry.isGlassBlock(clickedState);
-        if (!isController && !isGlass) {
-            return;
-        }
-
-        // For glass blocks, only intercept explicit aquarium interactions (never block normal building)
-        if (isGlass && !isAquariumAction(player, held)) {
-            return;
-        }
-
-        // For controller block, only intercept on client when carrying EmptyLiveFishBagItem (to send aimed fish ID)
-        // or MobBucketItem (to ensure zero client-side bucket splash prediction)
-        if (isController && !(held.getItem() instanceof EmptyLiveFishBagItem || held.getItem() instanceof MobBucketItem)) {
-            return;
-        }
-
-        BlockPos controllerPos = isController ? clickedPos : findControllerForBlock(level, clickedPos);
-        if (controllerPos == null) {
-            return;
-        }
-
+        BlockPos pos = findControllerForBlock(level, clicked);
+        if (pos == null || !level.isLoaded(pos)) return;
+        boolean scoop = held.getItem() instanceof EmptyLiveFishBagItem;
         if (level.isClientSide()) {
-            Optional<UUID> aimedFish = (held.getItem() instanceof EmptyLiveFishBagItem)
-                    ? aimedFishProvider.apply(controllerPos)
-                    : Optional.empty();
-            PacketDistributor.sendToServer(new C2SAquariumInteractPayload(controllerPos, clickedPos, hand, aimedFish));
+            if (scoop) {
+                PacketDistributor.sendToServer(new C2SAquariumInteractPayload(
+                        pos, clicked, hand, aimedFishProvider.apply(pos)));
+            }
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);
-        } else if (isGlass && player instanceof ServerPlayer serverPlayer) {
-            // Defensive server-side cancel if a client without our proxy somehow sends a vanilla block-use packet
-            BlockEntity be = level.getBlockEntity(controllerPos);
-            if (be instanceof AquariumBlockEntity aquarium) {
-                aquarium.handleServerInteraction(serverPlayer, hand, clickedPos, null);
-                event.setCanceled(true);
-                event.setCancellationResult(InteractionResult.CONSUME);
-            }
+            return;
         }
+        if (!(player instanceof ServerPlayer server)
+                || !(level.getBlockEntity(pos) instanceof AquariumBlockEntity aquarium)) return;
+
+        // Vanilla dispatch has already checked reach and other mods' cancellation.
+        // Consume this action here, including rejection, so the bucket cannot spill.
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.CONSUME);
+        if (!canAccess(player, aquarium, clicked)) return;
+        UUID target = null;
+        if (scoop) {
+            if (aim == null || aim.level() != level || level.getGameTime() - aim.tick() > 5
+                    || aim.payload().hand() != hand || !pos.equals(aim.payload().controllerPos())
+                    || !clicked.equals(aim.payload().clickedPos())) return;
+            target = aim.payload().aimedEntryId().orElse(null);
+        }
+        aquarium.handleServerInteraction(server, hand, clicked, target);
     }
 
     @SubscribeEvent
     public void onLevelUnload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof Level level) {
             AQUARIUMS_BY_LEVEL.remove(level);
+            if (!level.isClientSide()) AIM.values().removeIf(aim -> aim.level() == level);
         }
     }
 }

@@ -171,7 +171,8 @@ public record ReelingProfile(
         }
 
         // Clamp virtual distance based on actual cast distance, bounded cleanly for both tiny ponds & wide oceans
-        float clampedInitDist = (float) clamp(actualHorizontalDistance, minInitDist, Math.min(maxInitDist, maxDist - 9.0f));
+        float upper = Math.min(maxInitDist, maxDist - 9.0f);
+        float clampedInitDist = (float) clamp(actualHorizontalDistance, Math.min(minInitDist, upper), upper);
 
         int safeUnbreaking = Math.max(0, Math.min(10, unbreakingLevel));
         int safeLure = Math.max(0, Math.min(10, lureLevel));

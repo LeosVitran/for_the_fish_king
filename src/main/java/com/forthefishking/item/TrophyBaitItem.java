@@ -75,15 +75,17 @@ public class TrophyBaitItem extends Item {
     /**
      * Consumes 1 unit of the active bait (unless Creative mode) when a fish is landed and returns its luck bonus.
      */
-    public static double consumeBestBait(ServerPlayer player) {
-        Optional<BaitMatch> matchOpt = findBestBait(player);
-        if (matchOpt.isEmpty()) {
-            return 0.0;
+    public static double consumeSelectedBait(ServerPlayer player, TrophyBaitItem selected) {
+        if (selected == null) return 0;
+        Inventory inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack stack = inv.getItem(i);
+            if (!stack.isEmpty() && stack.is(selected)) {
+                if (!player.getAbilities().instabuild) stack.shrink(1);
+                return selected.luckBonus();
+            }
         }
-        BaitMatch match = matchOpt.get();
-        if (!player.getAbilities().instabuild) {
-            match.stack().shrink(1);
-        }
-        return match.bait().luckBonus();
+        // No substitution. A removed bait grants neither size nor variant bonuses.
+        return 0;
     }
 }

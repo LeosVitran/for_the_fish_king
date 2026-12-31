@@ -57,6 +57,10 @@ public class SpecimenMountRenderer extends EntityRenderer<SpecimenMountEntity> {
             new ConcurrentHashMap<>();
     private final ItemRenderer itemRenderer;
 
+    public static void clearCache() {
+        BAKED_MODEL_BOUNDS.clear();
+    }
+
     public SpecimenMountRenderer(EntityRendererProvider.Context context) {
         super(context);
         this.itemRenderer = context.getItemRenderer();

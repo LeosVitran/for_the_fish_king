@@ -44,11 +44,13 @@ public final class SpecimenInspectHud {
     private static BlockPos lastAquariumController;
     private static AquariumFishEntry lastAquariumFish;
     private static AquariumBlockEntity lastAquariumStatus;
+    private static boolean aimingAtFish;
     private static float fadeProgress = 0.0f;
 
     private SpecimenInspectHud() {}
 
     public static void clear() {
+        aimingAtFish = false;
         lastTarget = null;
         lastAquariumController = null;
         lastAquariumFish = null;
@@ -61,13 +63,15 @@ public final class SpecimenInspectHud {
      * allowing {@code EmptyLiveFishBagItem} right-click to prioritize scooping that exact fish.
      */
     public static Optional<UUID> getAimedFishFor(BlockPos controllerPos) {
-        if (controllerPos != null && controllerPos.equals(lastAquariumController) && lastAquariumFish != null) {
+        if (aimingAtFish && controllerPos != null && controllerPos.equals(lastAquariumController) && lastAquariumFish != null) {
             return Optional.of(lastAquariumFish.entryId());
         }
         return Optional.empty();
     }
 
     public static void onClientTick() {
+        // A fading card is not a valid selection for a new scoop.
+        aimingAtFish = false;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) {
             clear();
@@ -94,9 +98,10 @@ public final class SpecimenInspectHud {
                     Vec3 eyePos = mc.player.getEyePosition(1.0f);
                     Vec3 lookVec = mc.player.getViewVector(1.0f).normalize();
                     Optional<AquariumFishEntry> hitFish = AquariumSwimSimulator.raycastFish(
-                            controllerPos, aquarium.getFishList(), eyePos, lookVec, 10.0, 1.0f
+                            controllerPos, aquarium.getSwimmingFish(), eyePos, lookVec, 10.0, 1.0f
                     );
                     if (hitFish.isPresent()) {
+                        aimingAtFish = true;
                         lastTarget = null;
                         lastAquariumController = controllerPos.immutable();
                         lastAquariumFish = hitFish.get();

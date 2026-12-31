@@ -1,7 +1,7 @@
 package com.forthefishking.menu;
 
 import com.forthefishking.aquarium.AquariumBlockEntity;
-import com.forthefishking.registry.ModBlocks;
+import com.forthefishking.aquarium.AquariumInteractionHandler;
 import com.forthefishking.registry.ModMenus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -20,15 +20,19 @@ import org.jetbrains.annotations.Nullable;
 public class AquariumMenu extends AbstractContainerMenu {
     private final BlockPos controllerPos;
     private final Level level;
+    private final BlockPos anchor;
+    private final AquariumBlockEntity openedAquarium;
 
     public AquariumMenu(int containerId, Inventory playerInventory, FriendlyByteBuf extraData) {
-        this(containerId, playerInventory, extraData.readBlockPos());
+        this(containerId, playerInventory, extraData.readBlockPos(), extraData.readBlockPos());
     }
 
-    public AquariumMenu(int containerId, Inventory playerInventory, BlockPos controllerPos) {
+    public AquariumMenu(int containerId, Inventory playerInventory, BlockPos controllerPos, BlockPos anchor) {
         super(ModMenus.AQUARIUM.get(), containerId);
         this.controllerPos = controllerPos.immutable();
         this.level = playerInventory.player.level();
+        this.anchor = anchor.immutable();
+        this.openedAquarium = getBlockEntity();
     }
 
     public BlockPos getControllerPos() {
@@ -51,13 +55,7 @@ public class AquariumMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        if (level == null || !level.getBlockState(controllerPos).is(ModBlocks.AQUARIUM_CONTROLLER.get())) {
-            return false;
-        }
-        return player.distanceToSqr(
-                controllerPos.getX() + 0.5,
-                controllerPos.getY() + 0.5,
-                controllerPos.getZ() + 0.5
-        ) <= 144.0; // Allow viewing from anywhere around a large 11x11 aquarium
+        return player.level() == level && openedAquarium != null
+                && AquariumInteractionHandler.canAccess(player, openedAquarium, anchor);
     }
 }

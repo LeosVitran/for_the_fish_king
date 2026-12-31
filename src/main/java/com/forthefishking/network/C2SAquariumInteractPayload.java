@@ -11,9 +11,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Sent when a player interacts with an aquarium controller or any glass pane forming its outer shell.
- * Carries the optional client-raycasted fish entry UUID so scooping with an empty bag prioritizes
- * the exact fish under the player's crosshair.
+ * Optional crosshair target for the following vanilla use-on packet with an empty bag.
+ * This packet alone must never perform an extraction.
  */
 public record C2SAquariumInteractPayload(
         BlockPos controllerPos,

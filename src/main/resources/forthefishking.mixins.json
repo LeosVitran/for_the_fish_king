@@ -9,6 +9,7 @@
     "MobBucketItemAccessor"
   ],
   "client": [
+    "client.EntityRenderDispatcherAccessor",
     "client.FishingHookRendererMixin",
     "client.ItemInHandRendererMixin",
     "client.HumanoidModelMixin",

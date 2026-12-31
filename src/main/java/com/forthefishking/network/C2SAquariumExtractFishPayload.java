@@ -9,9 +9,10 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import java.util.UUID;
 
 /**
- * Sent from {@code AquariumScreen} (or crosshair quick-scoop) to extract a specific fish into an empty live fish bag.
+ * Sent from {@code AquariumScreen} to extract a specific fish into an empty live fish bag.
  */
 public record C2SAquariumExtractFishPayload(
+        int containerId,
         BlockPos controllerPos,
         UUID entryId
 ) implements CustomPacketPayload {
@@ -20,10 +21,12 @@ public record C2SAquariumExtractFishPayload(
 
     public static final StreamCodec<RegistryFriendlyByteBuf, C2SAquariumExtractFishPayload> STREAM_CODEC = StreamCodec.of(
             (buf, payload) -> {
+                buf.writeVarInt(payload.containerId);
                 buf.writeBlockPos(payload.controllerPos);
                 buf.writeUUID(payload.entryId);
             },
             buf -> new C2SAquariumExtractFishPayload(
+                    buf.readVarInt(),
                     buf.readBlockPos(),
                     buf.readUUID()
             )

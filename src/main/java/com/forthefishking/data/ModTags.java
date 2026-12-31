@@ -72,7 +72,8 @@ public final class ModTags {
             return false;
         }
 
-        return stack.is(ItemTags.FISHES) || stack.is(C_RAW_FISH) || stack.is(SPECIMEN_FISH);
+        return stack.is(ItemTags.FISHES) || stack.is(C_RAW_FISH) || stack.is(SPECIMEN_FISH)
+                || (key != null && FishSpecManager.INSTANCE.findExact(key).isPresent());
     }
 
     /**

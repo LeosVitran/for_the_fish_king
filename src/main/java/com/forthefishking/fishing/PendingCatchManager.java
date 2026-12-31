@@ -6,6 +6,7 @@ import com.forthefishking.core.LiveFishData;
 import com.forthefishking.core.SpecimenData;
 import com.forthefishking.item.FishSpecimenItem;
 import com.forthefishking.item.LiveFishBagItem;
+import com.forthefishking.network.S2CCatchResultPayload;
 import com.forthefishking.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -16,6 +17,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -75,7 +77,7 @@ public final class PendingCatchManager {
 
         PendingCatch replaced = putPending(created);
         if (replaced != null) {
-            deliverItem(player, replaced.rawFishStack().copy(), false);
+            deliverFallback(player, replaced, false);
         }
 
         dispatchHandler.accept(player, created);
@@ -132,7 +134,12 @@ public final class PendingCatchManager {
         }
 
         PendingCatch pending = consumedOpt.get();
+        if (pending.isExpired(player.server.getTickCount()) || !player.isAlive()) {
+            deliverFallback(player, pending, !player.isAlive());
+            return false;
+        }
         ItemStack reward;
+        CatchDecision delivered = decision;
         switch (decision) {
             case KEEP_SPECIMEN -> reward = FishSpecimenItem.createStack(pending.specimenData());
             case KEEP_LIVE -> {
@@ -140,6 +147,7 @@ public final class PendingCatchManager {
                     player.displayClientMessage(
                             Component.translatable("chat.forthefishking.live_capture.disabled")
                                     .withStyle(ChatFormatting.RED), true);
+                    delivered = CatchDecision.FILLET;
                     reward = pending.rawFishStack().copy();
                 } else if (consumeLiveContainer(player)) {
                     reward = LiveFishBagItem.createStack(LiveFishData.wild(pending.specimenData()));
@@ -147,6 +155,7 @@ public final class PendingCatchManager {
                     player.displayClientMessage(
                             Component.translatable("chat.forthefishking.live_capture.no_container")
                                     .withStyle(ChatFormatting.YELLOW), true);
+                    delivered = CatchDecision.FILLET;
                     reward = pending.rawFishStack().copy();
                 }
             }
@@ -154,6 +163,7 @@ public final class PendingCatchManager {
             default -> reward = pending.rawFishStack().copy();
         }
         deliverItem(player, reward, false);
+        confirm(player, pending, delivered, delivered != decision);
         return true;
     }
 
@@ -225,7 +235,7 @@ public final class PendingCatchManager {
         if (removed == null) {
             return false;
         }
-        deliverItem(player, removed.rawFishStack().copy(), forceDropAtFeet);
+        deliverFallback(player, removed, forceDropAtFeet);
         return true;
     }
 
@@ -238,7 +248,7 @@ public final class PendingCatchManager {
         for (PendingCatch pending : expired) {
             ServerPlayer player = server.getPlayerList().getPlayer(pending.playerUuid());
             if (player != null) {
-                deliverItem(player, pending.rawFishStack().copy(), false);
+                deliverFallback(player, pending, false);
             }
         }
     }
@@ -261,6 +271,17 @@ public final class PendingCatchManager {
 
     public void clearAll() {
         pendingByPlayer.clear();
+    }
+
+    private static void deliverFallback(ServerPlayer player, PendingCatch pending, boolean forceDropAtFeet) {
+        deliverItem(player, pending.rawFishStack().copy(), forceDropAtFeet);
+        confirm(player, pending, CatchDecision.FILLET, true);
+    }
+
+    private static void confirm(ServerPlayer player, PendingCatch pending, CatchDecision delivered, boolean fallback) {
+        if (player.connection != null && player.connection.isAcceptingMessages()) {
+            PacketDistributor.sendToPlayer(player, new S2CCatchResultPayload(pending.catchId(), delivered, fallback));
+        }
     }
 
     private static void deliverItem(ServerPlayer player, ItemStack stack, boolean forceDropAtFeet) {

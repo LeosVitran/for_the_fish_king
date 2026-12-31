@@ -2,8 +2,6 @@ package com.forthefishking.fishing;
 
 import com.forthefishking.compat.CompatHooks;
 import com.forthefishking.config.ModServerConfig;
-import com.forthefishking.core.FishMeasurementMath;
-import com.forthefishking.core.FishTier;
 import com.forthefishking.core.FishVariant;
 import com.forthefishking.core.SpecimenData;
 import com.forthefishking.data.FishSpec;
@@ -27,10 +25,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.FishingHook;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.FishingRodItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.biome.Biome;
@@ -48,17 +47,16 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalDouble;
 import java.util.Random;
 
 /**
  * Core server-side fishing intercept and lifecycle handler.
- * Runs at {@link EventPriority#LOW} so fishing minigame mods (such as Stardew Fishing) can run first.
+ * Runs at {@link EventPriority#LOWEST} so fishing minigame mods (such as Stardew Fishing) can run first.
  */
 public final class FishingInterceptHandler {
     private static final Random RANDOM = new Random();
 
-    @SubscribeEvent(priority = EventPriority.LOW)
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onItemFished(ItemFishedEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
@@ -73,63 +71,48 @@ public final class FishingInterceptHandler {
         }
 
         FishingHook hook = event.getHookEntity();
-        OptionalDouble preRolledPercentile = hook != null
-                ? BiteHintTracker.INSTANCE.consumePercentileForHook(hook.getId())
-                : OptionalDouble.empty();
-
-        ItemStack interceptedFish = null;
-        List<ItemStack> passthroughDrops = new ArrayList<>();
-
-        for (ItemStack drop : drops) {
-            if (interceptedFish == null && shouldInterceptFish(drop)) {
-                interceptedFish = drop.copy();
-            } else if (!drop.isEmpty()) {
-                passthroughDrops.add(drop.copy());
+        int selected = -1;
+        for (int i = 0; i < drops.size(); i++) {
+            if (shouldInterceptFish(drops.get(i))) {
+                selected = i;
+                break;
             }
         }
+        if (selected < 0) return;
 
-        if (interceptedFish == null) {
-            return;
-        }
-
-        // Cancel vanilla item spawning to prevent duplication, then preserve all vanilla fishing side effects
         event.setCanceled(true);
-
-        ItemStack rodStack = findFishingRodInHands(player);
-        if (hook != null) {
-            CriteriaTriggers.FISHING_ROD_HOOKED.trigger(player, rodStack, hook, drops);
-        }
-        player.awardStat(Stats.FISH_CAUGHT, 1);
-
-        // Spawn vanilla XP orb
-        serverLevel.addFreshEntity(new ExperienceOrb(
-                serverLevel, player.getX(), player.getY() + 0.5, player.getZ() + 0.5,
-                serverLevel.random.nextInt(6) + 1
-        ));
-
-        // Spawn any non-fish bonus drops as normal
-        if (hook != null) {
-            for (ItemStack extra : passthroughDrops) {
-                spawnFishedItemEntity(serverLevel, hook, player, extra);
-            }
+        List<ItemStack> passthroughDrops = new ArrayList<>();
+        ItemStack interceptedFish = splitForDecision(drops.get(selected), passthroughDrops);
+        // Vanilla awards XP per original loot entry, never per item in a split stack.
+        for (int i = 0; i < drops.size(); i++) {
+            ItemStack drop = drops.get(i);
+            if (drop.isEmpty()) continue;
+            if (i != selected) passthroughDrops.add(drop.copy());
+            awardFishingLoot(serverLevel, player, i == selected || drop.is(ItemTags.FISHES));
         }
 
-        double baitBonus = TrophyBaitItem.consumeBestBait(player);
+        if (hook != null) {
+            CriteriaTriggers.FISHING_ROD_HOOKED.trigger(player, findFishingRodInHands(player), hook, drops);
+        }
+        for (ItemStack extra : passthroughDrops) {
+            if (hook != null) spawnFishedItemEntity(serverLevel, hook, player, extra);
+            else player.drop(extra, false);
+        }
+
+        CatchRoll roll = hook == null ? CatchRoll.create(player, 0, RANDOM)
+                : BiteHintTracker.INSTANCE.take(hook.getId(), player);
+        double baitBonus = TrophyBaitItem.consumeSelectedBait(player, roll.bait());
         if (baitBonus > 0.0) {
             serverLevel.sendParticles(ParticleTypes.GLOW,
                     player.getX(), player.getY() + 1.0, player.getZ(),
                     8, 0.35, 0.25, 0.35, 0.05);
         }
 
-        SpecimenData preBuilt = hook != null ? ReelingManager.INSTANCE.consumePreBuiltSpecimen(hook.getId()) : null;
-        SpecimenData specimenData = preBuilt != null
-                ? preBuilt
-                : buildSpecimenData(serverLevel, player, interceptedFish, preRolledPercentile, baitBonus);
+        SpecimenData specimenData = buildSpecimenData(serverLevel, player, interceptedFish, roll, baitBonus);
 
-        // Record in persistent Fishing Journal (auto-synced to client via NeoForge AttachmentType)
         FishingJournalData currentJournal = player.getData(ModAttachments.FISHING_JOURNAL.get());
         FishingJournalData.RecordOutcome outcome = currentJournal.recordCatch(specimenData);
-        player.setData(ModAttachments.FISHING_JOURNAL.get(), outcome.updated());
+        player.syncData(ModAttachments.FISHING_JOURNAL.get());
 
         if (outcome.isNotableDiscovery()) {
             specimenData = specimenData.withPersonalRecord(true);
@@ -202,7 +185,7 @@ public final class FishingInterceptHandler {
     public void onEntityLeaveLevel(EntityLeaveLevelEvent event) {
         if (!event.getLevel().isClientSide() && event.getEntity() instanceof FishingHook hook) {
             BiteHintTracker.INSTANCE.clearForHook(hook.getId());
-            ReelingManager.INSTANCE.onHookRemoved(hook.getId());
+            ReelingManager.INSTANCE.onHookRemoved(hook);
         }
     }
 
@@ -213,7 +196,14 @@ public final class FishingInterceptHandler {
         ReelingManager.INSTANCE.clearAll();
     }
 
-    private static boolean shouldInterceptFish(ItemStack stack) {
+    static ItemStack splitForDecision(ItemStack stack, List<ItemStack> extras) {
+        if (stack.getCount() > 1) {
+            extras.add(stack.copyWithCount(stack.getCount() - 1));
+        }
+        return stack.copyWithCount(1);
+    }
+
+    public static boolean shouldInterceptFish(ItemStack stack) {
         if (!ModTags.isEligibleFish(stack)) {
             return false;
         }
@@ -229,30 +219,14 @@ public final class FishingInterceptHandler {
             ServerLevel level,
             ServerPlayer player,
             ItemStack rawFish,
-            OptionalDouble preRolledPercentile,
+            CatchRoll roll,
             double baitLuckBonus
     ) {
         ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(rawFish.getItem());
         FishSpec spec = FishSpecManager.INSTANCE.resolve(rawFish);
 
-        double totalLuck = Math.max(0.0, player.getLuck() + baitLuckBonus);
-        FishMeasurementMath.Measurement measurement;
-        Optional<Float> thirdPartyLen = CompatHooks.detectThirdPartyLengthCm(rawFish);
-        if (thirdPartyLen.isPresent()
-                && ModServerConfig.THIRD_PARTY_SIZE_POLICY.get() == ModServerConfig.ThirdPartySizePolicy.IMPORT_EXISTING) {
-            float len = FishMeasurementMath.roundLength(thirdPartyLen.get());
-            double pct = FishMeasurementMath.percentileForLength(spec, len);
-            double eps = (RANDOM.nextDouble() * 2.0 - 1.0) * FishMeasurementMath.MAX_PLUMPNESS_VARIANCE;
-            float weight = FishMeasurementMath.computeWeightGrams(spec.densityK(), len, eps);
-            measurement = new FishMeasurementMath.Measurement(len, weight, FishTier.fromPercentile(pct), pct);
-        } else if (preRolledPercentile.isPresent()) {
-            measurement = FishMeasurementMath.fromPercentile(spec, preRolledPercentile.getAsDouble(), RANDOM);
-        } else {
-            measurement = FishMeasurementMath.roll(spec, RANDOM, totalLuck);
-        }
-
-        FishVariant variant = FishVariant.roll(RANDOM, totalLuck);
-        float adjustedWeight = Math.max(0.1f, Math.round(measurement.weightGrams() * variant.weightMultiplier() * 10.0f) / 10.0f);
+        CatchRoll.Result measurement = roll.measure(spec, CompatHooks.detectThirdPartyLengthCm(rawFish),
+                ModServerConfig.THIRD_PARTY_SIZE_POLICY.get(), baitLuckBonus);
 
         long gameDay = Math.max(1L, (level.getDayTime() / 24000L) + 1L);
         ResourceLocation biomeId = resolveBiomeId(level, player);
@@ -260,13 +234,13 @@ public final class FishingInterceptHandler {
         return new SpecimenData(
                 itemId,
                 measurement.lengthCm(),
-                adjustedWeight,
+                measurement.weightGrams(),
                 measurement.tier(),
                 player.getScoreboardName(),
                 gameDay,
                 biomeId,
                 false,
-                variant
+                measurement.variant()
         );
     }
 
@@ -351,16 +325,22 @@ public final class FishingInterceptHandler {
     }
 
     private static ItemStack findFishingRodInHands(ServerPlayer player) {
-        if (player.getMainHandItem().getItem() instanceof FishingRodItem) {
+        if (player.getMainHandItem().canPerformAction(ItemAbilities.FISHING_ROD_CAST)) {
             return player.getMainHandItem();
         }
-        if (player.getOffhandItem().getItem() instanceof FishingRodItem) {
+        if (player.getOffhandItem().canPerformAction(ItemAbilities.FISHING_ROD_CAST)) {
             return player.getOffhandItem();
         }
         return ItemStack.EMPTY;
     }
 
-    private static void spawnFishedItemEntity(ServerLevel level, FishingHook hook, ServerPlayer player, ItemStack stack) {
+    public static void awardFishingLoot(ServerLevel level, ServerPlayer player, boolean fish) {
+        level.addFreshEntity(new ExperienceOrb(level, player.getX(), player.getY() + 0.5, player.getZ() + 0.5,
+                level.random.nextInt(6) + 1));
+        if (fish) player.awardStat(Stats.FISH_CAUGHT, 1);
+    }
+
+    public static void spawnFishedItemEntity(ServerLevel level, FishingHook hook, ServerPlayer player, ItemStack stack) {
         ItemEntity itemEntity = new ItemEntity(level, hook.getX(), hook.getY(), hook.getZ(), stack);
         double dx = player.getX() - hook.getX();
         double dy = player.getY() - hook.getY();

@@ -116,6 +116,9 @@ public class FishingJournalScreen extends Screen {
         return mc.player.getData(ModAttachments.FISHING_JOURNAL.get());
     }
 
+    private FishingJournalData displayedJournal;
+    private int displayedRevision;
+
     private void refreshEntries() {
         FishingJournalData journal = getJournal();
         List<Map.Entry<ResourceLocation, FishingJournalData.SpeciesRecord>> list = new ArrayList<>(journal.entries().entrySet());
@@ -129,6 +132,9 @@ public class FishingJournalScreen extends Screen {
         };
         list.sort(cmp);
         this.sortedEntries = list;
+        displayedJournal = journal;
+        displayedRevision = journal.revision();
+        page = Math.min(page, Math.max(0, (list.size() - 1) / PAGE_SIZE));
 
         if ((selectedSpecies == null || journal.getRecord(selectedSpecies).isEmpty()) && !list.isEmpty()) {
             selectedSpecies = list.getFirst().getKey();
@@ -175,6 +181,11 @@ public class FishingJournalScreen extends Screen {
         graphics.fill(left + 154, top + 38, left + 156, top + PANEL_H - 8, 0xAA6A5031);
 
         FishingJournalData journal = getJournal();
+
+        if (journal != displayedJournal || journal.revision() != displayedRevision) {
+            refreshEntries();
+            updateNavButtons();
+        }
 
         // Title & summary stats
         graphics.drawString(this.font, this.title, left + 12, top + 10, 0xFFFFD86B, true);

@@ -47,7 +47,8 @@ public abstract class ItemInHandRendererMixin {
         }
 
         // 1. Dynamic flexing cast fishing rod (Plan A)
-        if (player.fishing != null && stack.canPerformAction(ItemAbilities.FISHING_ROD_CAST)) {
+        if (player.fishing != null && stack.canPerformAction(ItemAbilities.FISHING_ROD_CAST)
+                && DynamicFishingRodRenderer.useDynamicRod(player)) {
             if (hand == InteractionHand.OFF_HAND && player.getMainHandItem().canPerformAction(ItemAbilities.FISHING_ROD_CAST)) {
                 return;
             }

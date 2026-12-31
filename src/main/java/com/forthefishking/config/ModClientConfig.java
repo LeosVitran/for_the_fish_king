@@ -12,6 +12,8 @@ public final class ModClientConfig {
     public static final ModConfigSpec.BooleanValue HIDE_INSPECT_HUD_WHEN_JADE_PRESENT;
     public static final ModConfigSpec.EnumValue<ReelingHudStyle> REELING_HUD_STYLE;
     public static final ModConfigSpec.IntValue ENTITY_TROPHY_LOD_DISTANCE;
+    public static final ModConfigSpec.BooleanValue DYNAMIC_ROD;
+    public static final ModConfigSpec.BooleanValue DYNAMIC_MODDED_RODS;
 
     public enum CatchDecisionMode {
         SMART_PROMPT,
@@ -53,6 +55,10 @@ public final class ModClientConfig {
         builder.pop();
 
         builder.push("rendering");
+        DYNAMIC_ROD = builder.comment("Render the flexible rod and ribbon line while cast.")
+                .define("dynamicRod", true);
+        DYNAMIC_MODDED_RODS = builder.comment("Also replace other mods' rods and lines. Off preserves custom models.")
+                .define("dynamicModdedRods", false);
         ENTITY_TROPHY_LOD_DISTANCE = builder
                 .comment("Max distance (in blocks) for rendering live 3D entity/GeckoLib trophy meshes; mounts beyond this distance gracefully fall back to lightweight baked 3D models to keep 50+ specimen walls silky smooth.")
                 .defineInRange("entityTrophyLodDistance", 32, 8, 96);

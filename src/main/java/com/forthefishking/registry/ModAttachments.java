@@ -16,7 +16,7 @@ public final class ModAttachments {
             ATTACHMENT_TYPES.register("fishing_journal", () -> AttachmentType.builder(FishingJournalData::empty)
                     .serialize(FishingJournalData.CODEC)
                     .copyOnDeath()
-                    .sync((holder, toPlayer) -> holder == toPlayer, FishingJournalData.STREAM_CODEC)
+                    .sync(FishingJournalData.SYNC)
                     .build());
 
     private ModAttachments() {}

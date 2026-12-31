@@ -191,4 +191,16 @@ class SpecimenAndResourcesTest {
             }
         }
     }
+
+    @Test
+    void bothLanguagesHaveMatchingKeysAndArgumentCounts() throws IOException {
+        var english = loadClasspathJson("assets/forthefishking/lang/en_us.json").getAsJsonObject();
+        var chinese = loadClasspathJson("assets/forthefishking/lang/zh_cn.json").getAsJsonObject();
+        assertEquals(english.keySet(), chinese.keySet());
+        var placeholder = java.util.regex.Pattern.compile("%(?:[0-9]+[$])?s");
+        for (String key : english.keySet()) {
+            assertEquals(placeholder.matcher(english.get(key).getAsString()).results().count(),
+                    placeholder.matcher(chinese.get(key).getAsString()).results().count(), key);
+        }
+    }
 }

@@ -61,6 +61,12 @@ public class LiveFishBagItem extends Item {
                 .orElse(ItemStack.EMPTY);
     }
 
+    public static float displayLength(LiveFishData live) {
+        SpecimenData data = live.specimen();
+        return FishSpec.computeMetricLengthBlocks(data.lengthCm())
+                * FishSpecManager.INSTANCE.resolve(data.sourceItem()).renderScaleMultiplier();
+    }
+
     public static FishHabitat resolveHabitat(LiveFishData liveData) {
         if (liveData == null) {
             return FishHabitat.WATER;
@@ -126,11 +132,14 @@ public class LiveFishBagItem extends Item {
         tooltip.add(Component.translatable("tooltip.forthefishking.live_bag.habitat", habitat.displayName())
                 .withStyle(ChatFormatting.GRAY));
 
-        int reqHoriz = AquariumGeometry.minRequiredHorizontalBlocks(data.lengthCm());
-        int reqHeight = AquariumGeometry.minRequiredHeightBlocks(data.lengthCm());
+        float length = displayLength(live);
+        int reqHoriz = (int) Math.ceil(AquariumGeometry.requiredHorizontalSpan(length));
+        int reqTurn = (int) Math.ceil(AquariumGeometry.requiredTurningSpan(length));
+        int reqHeight = (int) Math.ceil(AquariumGeometry.requiredHeight(length));
         tooltip.add(Component.translatable(
                 "tooltip.forthefishking.live_bag.tank_size",
                 Component.literal(String.valueOf(reqHoriz)).withStyle(ChatFormatting.AQUA),
+                Component.literal(String.valueOf(reqTurn)).withStyle(ChatFormatting.AQUA),
                 Component.literal(String.valueOf(reqHeight)).withStyle(ChatFormatting.AQUA)
         ).withStyle(ChatFormatting.GRAY));
 

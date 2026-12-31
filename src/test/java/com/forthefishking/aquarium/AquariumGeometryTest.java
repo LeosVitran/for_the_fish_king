@@ -168,4 +168,19 @@ class AquariumGeometryTest {
         assertEquals(6, AquariumGeometry.minRequiredHorizontalBlocks(350.0f));
         assertEquals(2, AquariumGeometry.minRequiredHeightBlocks(350.0f));
     }
+
+    @Test
+    void longFishNeedRoomToTurnInBothOrientations() {
+        for (int width : new int[]{1, 3, 4}) {
+            for (boolean rotate : new boolean[]{true, false}) {
+                MockWorld world = new MockWorld();
+                world.buildBoxTank(rotate ? width : 5, 2, rotate ? 5 : width, FishHabitat.WATER, false);
+                var tank = AquariumGeometry.detect(world, new BlockPos(0, 0, -1), 11, 400);
+                assertTrue(tank.valid());
+                assertEquals(width >= 4, tank.canFitFish(300));
+                assertFalse(tank.isOnShell(new BlockPos(-1, 0, -1)));
+                assertTrue(tank.isOnShell(new BlockPos(0, 0, -1)));
+            }
+        }
+    }
 }

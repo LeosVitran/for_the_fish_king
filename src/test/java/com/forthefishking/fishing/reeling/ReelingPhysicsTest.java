@@ -9,9 +9,12 @@ import com.forthefishking.network.S2CReelingOutcomePayload;
 import com.forthefishking.network.S2CReelingStatePayload;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import net.minecraft.world.InteractionHand;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Random;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -243,5 +246,51 @@ class ReelingPhysicsTest {
         assertTrue(ReelingManager.INSTANCE.isInRecastGuard(playerId, 100L + ReelingManager.POST_REELING_RECAST_GUARD_TICKS - 1));
         assertFalse(ReelingManager.INSTANCE.isInRecastGuard(playerId, 100L + ReelingManager.POST_REELING_RECAST_GUARD_TICKS));
         ReelingManager.INSTANCE.clearAll();
+    }
+
+    @Test
+    void everySupportedLineLengthLeavesRoomForFirstPull() {
+        for (int cap = 20; cap <= 64; cap++) {
+            for (FishVariant variant : new FishVariant[]{FishVariant.NORMAL, FishVariant.CELESTIAL}) {
+                ReelingProfile profile = ReelingProfile.create(FishTier.FISH_KING, 38000,
+                        variant, 32, 0, 0, 0, cap, 1);
+                assertTrue(profile.initialDistance() > 0 && profile.initialDistance() < cap);
+                Random random = new Random(42);
+                var state = ReelingPhysics.State.initial(profile, 0, random);
+                assertEquals(ReelingPhysics.StepResult.ONGOING,
+                        ReelingPhysics.step(state, new ReelingPhysics.Input(true, 0, 0, 18), profile, random));
+            }
+        }
+    }
+
+    private static ReelingSession newSession() {
+        return new ReelingSession(UUID.randomUUID(), 1, InteractionHand.MAIN_HAND, false, List.of(),
+                ReelingProfile.create(FishTier.COMMON, 1000, FishVariant.NORMAL, 10, 0, 0, 0, 40, 1), 0, 0);
+    }
+
+    @Test
+    void releasedInputHeartbeatsStillExpireAndReelingResetsCounter() {
+        var session = newSession();
+        for (int i = 0; i < 599; i++) {
+            session.updateInput(false, 0, 0, false);
+            assertFalse(session.advanceInput(0, 600));
+        }
+        session.updateInput(true, 0, 0, false);
+        assertFalse(session.advanceInput(0, 600));
+        for (int i = 1; i <= 600; i++) {
+            session.updateInput(false, 0, 0, false);
+            assertEquals(i == 600, session.advanceInput(0, 600));
+        }
+    }
+
+    @Test
+    void lostOrInvalidInputStopsHoldingThenTimesOut() {
+        var session = newSession();
+        for (int i = 1; i <= 110; i++) {
+            session.updateInput(true, Float.NaN, 0, true);
+            session.updateInput(true, 0, Float.POSITIVE_INFINITY, true);
+            assertFalse(session.isAbortRequested());
+            assertEquals(i == 110, session.advanceInput(0, 100));
+        }
     }
 }

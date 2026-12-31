@@ -5,7 +5,7 @@ import com.forthefishking.aquarium.AquariumFishEntry;
 import com.forthefishking.aquarium.AquariumGeometry;
 import com.forthefishking.core.FishVariant;
 import com.forthefishking.core.VariantParticleHelper;
-import com.forthefishking.data.FishSpec;
+import com.forthefishking.item.LiveFishBagItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
@@ -14,12 +14,10 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -90,7 +88,9 @@ public final class AquariumSwimSimulator {
 
     private static final class TankSim {
         final Map<UUID, FishSwimState> states = new HashMap<>();
-        long lastTouchedTick = 0L;
+        long lastTouchedTick = Long.MIN_VALUE;
+        List<AquariumFishEntry> roster;
+        final Map<UUID, AABB> bounds = new HashMap<>();
     }
 
     public static void clearAll() {
@@ -129,11 +129,27 @@ public final class AquariumSwimSimulator {
 
         TankSim tank = TANKS.computeIfAbsent(controllerPos.immutable(), k -> new TankSim());
         long now = level.getGameTime();
+        List<AquariumFishEntry> entries = aquarium.getSwimmingFish();
+        if (tank.roster != entries) {
+            // The immutable roster changes when the tank, specs or occupants change.
+            tank.bounds.clear();
+            AABB interior = geom.interiorAabb();
+            for (AquariumFishEntry entry : entries) {
+                float length = LiveFishBagItem.displayLength(entry.liveFish());
+                AABB box = computeSafeBounds(interior, length);
+                UUID id = entry.entryId();
+                tank.bounds.put(id, box);
+                FishSwimState state = tank.states.get(id);
+                if (state == null || state.fishLengthBlocks != length || !isInsideOrOnBox(state.pos, box)) {
+                    Random rng = new Random(entry.swimSeed() * 341873128712L ^ id.getLeastSignificantBits());
+                    tank.states.put(id, new FishSwimState(id, entry.swimSeed(), length, randomPointInBox(box, rng)));
+                }
+            }
+            tank.states.keySet().retainAll(tank.bounds.keySet());
+            tank.roster = entries;
+        }
+        if (tank.lastTouchedTick == now) return tank.states;
         tank.lastTouchedTick = now;
-
-        List<AquariumFishEntry> entries = aquarium.getFishList();
-        Set<UUID> activeIds = new HashSet<>(entries.size());
-        AABB interior = geom.interiorAabb();
 
         boolean feedingActive = (now - aquarium.getLastFeedGameTime()) >= 0L
                 && (now - aquarium.getLastFeedGameTime()) <= FEED_RESPONSE_TICKS;
@@ -141,16 +157,8 @@ public final class AquariumSwimSimulator {
 
         for (AquariumFishEntry entry : entries) {
             UUID id = entry.entryId();
-            activeIds.add(id);
-            float fishLengthBlocks = FishSpec.computeMetricLengthBlocks(entry.liveFish().specimen().lengthCm());
-            AABB safeBox = computeSafeBounds(interior, fishLengthBlocks);
-
-            FishSwimState state = tank.states.computeIfAbsent(id, k -> {
-                Random rng = new Random(entry.swimSeed() * 341873128712L ^ id.getLeastSignificantBits());
-                Vec3 start = randomPointInBox(safeBox, rng);
-                return new FishSwimState(id, entry.swimSeed(), fishLengthBlocks, start);
-            });
-
+            AABB safeBox = tank.bounds.get(id);
+            FishSwimState state = tank.states.get(id);
             if (state.lastTickedGameTime != now) {
                 stepFish(state, safeBox, feedingActive, feedPos, now);
                 state.lastTickedGameTime = now;
@@ -169,7 +177,6 @@ public final class AquariumSwimSimulator {
             }
         }
 
-        tank.states.keySet().removeIf(id -> !activeIds.contains(id));
         return tank.states;
     }
 
@@ -311,6 +318,9 @@ public final class AquariumSwimSimulator {
     public static float computeYawDegrees(double vx, double vz) {
         return (float) Math.toDegrees(Math.atan2(-vx, -vz));
     }
+
+    // Built-in baked models point along local -X. Align their nose with the simulator's -Z.
+    public static final float BAKED_NOSE_YAW = -90.0f;
 
     private static double computeSoftRepulsion(double coord, double min, double max) {
         double span = max - min;

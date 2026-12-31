@@ -94,4 +94,19 @@ class NetworkAndDecisionPolicyTest {
         assertEquals(0, buf.readableBytes());
         buf.release();
     }
+
+    @Test
+    void settlementAcknowledgementPreservesIdRewardAndFallback() {
+        for (CatchDecision decision : CatchDecision.values()) {
+            var buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), null, ConnectionType.NEOFORGE);
+            try {
+                var result = new S2CCatchResultPayload(UUID.randomUUID(), decision, true);
+                S2CCatchResultPayload.STREAM_CODEC.encode(buf, result);
+                assertEquals(result, S2CCatchResultPayload.STREAM_CODEC.decode(buf));
+                assertFalse(buf.isReadable());
+            } finally {
+                buf.release();
+            }
+        }
+    }
 }

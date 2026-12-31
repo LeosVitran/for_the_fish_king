@@ -86,7 +86,7 @@ public class AquariumBlockEntityRenderer implements BlockEntityRenderer<Aquarium
             return;
         }
         AquariumGeometry.Result geom = blockEntity.getGeometry();
-        List<AquariumFishEntry> entries = blockEntity.getFishList();
+        List<AquariumFishEntry> entries = blockEntity.getSwimmingFish();
         if (!geom.valid() || entries.isEmpty()) {
             return;
         }
@@ -196,8 +196,7 @@ public class AquariumBlockEntityRenderer implements BlockEntityRenderer<Aquarium
         if (Math.abs(totalPitch) > 0.01f) {
             poseStack.mulPose(Axis.XP.rotationDegrees(totalPitch));
         }
-        // Baked wall models lie along +X/-X; rotate 90 deg so head faces -Z swim direction
-        poseStack.mulPose(Axis.YP.rotationDegrees(90.0f));
+        poseStack.mulPose(Axis.YP.rotationDegrees(AquariumSwimSimulator.BAKED_NOSE_YAW));
         poseStack.scale(finalScale, scaleY, scaleThick);
         poseStack.translate(-bounds.centerX(), -bounds.centerY(), -bounds.centerZ());
 

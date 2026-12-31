@@ -13,6 +13,7 @@ public final class ModServerConfig {
     // 3D Line-Tension Reeling System configs
     public static final ModConfigSpec.EnumValue<ReelingMode> REELING_MODE;
     public static final ModConfigSpec.DoubleValue MAX_LINE_DISTANCE;
+    public static final ModConfigSpec.IntValue REELING_IDLE_SECONDS;
     public static final ModConfigSpec.DoubleValue REELING_DIFFICULTY_SCALE;
     public static final ModConfigSpec.BooleanValue SKIP_REELING_FOR_TINY_AND_COMMON;
 
@@ -57,6 +58,9 @@ public final class ModServerConfig {
         MAX_LINE_DISTANCE = builder
                 .comment("Maximum line distance (in blocks) before a running fish throws the hook and escapes.")
                 .defineInRange("maxLineDistance", 40.0, 20.0, 64.0);
+        REELING_IDLE_SECONDS = builder
+                .comment("Seconds of continuous release before a fish escapes. Lost input releases the line after 10 ticks.")
+                .defineInRange("reelingIdleSeconds", 30, 5, 300);
         REELING_DIFFICULTY_SCALE = builder
                 .comment("Global multiplier for fish pull tension during Large/Giant/Fish King fights (0.5 = relaxed, 1.0 = default, 2.0 = hardcore).")
                 .defineInRange("reelingDifficultyScale", 1.0, 0.5, 2.0);

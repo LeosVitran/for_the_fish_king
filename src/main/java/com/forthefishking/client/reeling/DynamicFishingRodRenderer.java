@@ -1,6 +1,7 @@
 package com.forthefishking.client.reeling;
 
 import com.forthefishking.ForTheFishKing;
+import com.forthefishking.config.ModClientConfig;
 import com.forthefishking.fishing.reeling.ReelingPhysics;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -19,12 +20,16 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.common.ItemAbilities;
 import org.joml.Vector3f;
 
 import javax.annotation.Nullable;
+
 import java.util.List;
 
 /**
@@ -42,6 +47,14 @@ public final class DynamicFishingRodRenderer {
     /** 5 tightly stacked layers emulate solid 1-pixel vanilla item thickness even under steep side angles. */
     private static final float[] LAYER_THICKNESS_OFFSETS = {-0.015f, -0.0075f, 0.0f, 0.0075f, 0.015f};
     private static final int[] LAYER_SHADE_TINTS = {0xFFE4E4E4, 0xFFEDEDED, 0xFFF4F4F4, 0xFFFAFAFA, 0xFFFFFFFF};
+
+    public static boolean useDynamicRod(Player player) {
+        if (player == null || !ModClientConfig.DYNAMIC_ROD.get()) return false;
+        ItemStack rod = player.getMainHandItem().canPerformAction(ItemAbilities.FISHING_ROD_CAST)
+                ? player.getMainHandItem() : player.getOffhandItem();
+        return rod.is(Items.FISHING_ROD) || (ModClientConfig.DYNAMIC_MODDED_RODS.get()
+                && rod.canPerformAction(ItemAbilities.FISHING_ROD_CAST));
+    }
 
     private DynamicFishingRodRenderer() {}
 

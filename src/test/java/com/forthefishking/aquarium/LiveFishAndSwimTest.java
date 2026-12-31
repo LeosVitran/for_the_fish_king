@@ -15,6 +15,7 @@ import com.forthefishking.network.C2SAquariumExtractFishPayload;
 import com.forthefishking.network.C2SAquariumInteractPayload;
 import com.forthefishking.network.S2CAquariumFeedPayload;
 import com.google.gson.JsonParser;
+import com.mojang.math.Axis;
 import com.mojang.serialization.JsonOps;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
@@ -28,6 +29,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -164,7 +166,7 @@ class LiveFishAndSwimTest {
         S2CAquariumFeedPayload.STREAM_CODEC.encode(buf, feedIn);
         assertEquals(feedIn, S2CAquariumFeedPayload.STREAM_CODEC.decode(buf));
 
-        C2SAquariumExtractFishPayload extractIn = new C2SAquariumExtractFishPayload(new BlockPos(10, 64, -20), UUID.randomUUID());
+        C2SAquariumExtractFishPayload extractIn = new C2SAquariumExtractFishPayload(7, new BlockPos(10, 64, -20), UUID.randomUUID());
         C2SAquariumExtractFishPayload.STREAM_CODEC.encode(buf, extractIn);
         assertEquals(extractIn, C2SAquariumExtractFishPayload.STREAM_CODEC.decode(buf));
 
@@ -183,5 +185,27 @@ class LiveFishAndSwimTest {
 
         assertEquals(0, buf.readableBytes());
         buf.release();
+    }
+
+    @Test
+    void staleTargetCannotTakeAnotherPlayersFish() {
+        var data = LiveFishData.wild(sampleSpecimen(FishVariant.NORMAL));
+        var first = AquariumFishEntry.create(data, 0, 1);
+        var other = AquariumFishEntry.create(data, 1, 2);
+        assertEquals(0, AquariumBlockEntity.extractionIndex(List.of(first, other), first.entryId()));
+        assertEquals(-1, AquariumBlockEntity.extractionIndex(List.of(other), first.entryId()));
+        assertEquals(0, AquariumBlockEntity.extractionIndex(List.of(other), null));
+        assertEquals(-1, AquariumBlockEntity.extractionIndex(List.of(), null));
+    }
+
+    @Test
+    void bakedModelNosePointsAlongVelocityInAllCardinalDirections() {
+        for (int[] direction : new int[][]{{1, 0}, {0, 1}, {-1, 0}, {0, -1}}) {
+            float yaw = AquariumSwimSimulator.computeYawDegrees(direction[0], direction[1]);
+            var nose = new org.joml.Vector3f(-1, 0, 0)
+                    .rotate(Axis.YP.rotationDegrees(AquariumSwimSimulator.BAKED_NOSE_YAW))
+                    .rotate(Axis.YP.rotationDegrees(yaw));
+            assertEquals(1, nose.dot(direction[0], 0, direction[1]), 0.0001);
+        }
     }
 }

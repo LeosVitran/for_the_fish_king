@@ -5,6 +5,7 @@ import com.forthefishking.core.FishVariant;
 import com.forthefishking.core.SpecimenData;
 import com.forthefishking.data.FishSpec;
 import com.forthefishking.mixin.EntityTrophyAccessor;
+import com.forthefishking.mixin.client.EntityRenderDispatcherAccessor;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -167,8 +168,8 @@ public final class TrophyEntityRenderer {
         }
 
         EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
+        boolean prevShadows = ((EntityRenderDispatcherAccessor) dispatcher).forthefishking$shouldRenderShadow();
         poseStack.pushPose();
-        boolean prevShadows = true;
         try {
             freezeEntityPose(dummy);
 
@@ -259,6 +260,7 @@ public final class TrophyEntityRenderer {
         }
 
         EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
+        boolean prevShadows = ((EntityRenderDispatcherAccessor) dispatcher).forthefishking$shouldRenderShadow();
         poseStack.pushPose();
         try {
             freezeEntityPose(dummy);
@@ -290,7 +292,7 @@ public final class TrophyEntityRenderer {
             BOUNDS_CACHE.remove(entityId);
             return false;
         } finally {
-            dispatcher.setRenderShadow(true);
+            dispatcher.setRenderShadow(prevShadows);
             poseStack.popPose();
         }
     }
@@ -308,6 +310,7 @@ public final class TrophyEntityRenderer {
      * true 3D visual nose-to-tail length, height, thickness, and center — works identically for Vanilla and GeckoLib.
      */
     private static MeasuredBounds probeVisualBounds(Entity dummy, EntityRenderDispatcher dispatcher) {
+        boolean prevShadows = ((EntityRenderDispatcherAccessor) dispatcher).forthefishking$shouldRenderShadow();
         MeasuredBounds fallback = MeasuredBounds.fromHitbox(dummy.getBbWidth(), dummy.getBbHeight());
         try {
             freezeEntityPose(dummy);
@@ -319,6 +322,8 @@ public final class TrophyEntityRenderer {
             return (measured != null && measured.isValid()) ? measured : fallback;
         } catch (Throwable ignored) {
             return fallback;
+        } finally {
+            dispatcher.setRenderShadow(prevShadows);
         }
     }
 

@@ -82,4 +82,30 @@ class FishingJournalDataTest {
         assertEquals(0, buf.readableBytes());
         buf.release();
     }
+
+    @Test
+    void singleSpeciesDeltaPreservesOtherSpeciesAndReconnectReceivesFullSnapshot() {
+        var server = FishingJournalData.empty();
+        var buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), null, ConnectionType.NEOFORGE);
+        try {
+            server.recordCatch(makeCatch("minecraft:cod", 40, 400, FishTier.COMMON, 1));
+            server.recordCatch(makeCatch("minecraft:salmon", 80, 800, FishTier.LARGE, 1));
+            FishingJournalData.SYNC.write(buf, server, false);
+            var client = FishingJournalData.SYNC.read(null, buf, null);
+            assertEquals(server, client);
+            long revision = client.revision();
+            server.recordCatch(makeCatch("minecraft:cod", 42, 380, FishTier.COMMON, 2));
+            FishingJournalData.SYNC.write(buf, server, false);
+            int deltaBytes = buf.readableBytes();
+            assertSame(client, FishingJournalData.SYNC.read(null, buf, client));
+            assertTrue(client.revision() > revision);
+            assertEquals(server, client);
+            FishingJournalData.SYNC.write(buf, server, true);
+            assertTrue(buf.readableBytes() > deltaBytes);
+            assertEquals(server, FishingJournalData.SYNC.read(null, buf, null));
+            assertFalse(buf.isReadable());
+        } finally {
+            buf.release();
+        }
+    }
 }

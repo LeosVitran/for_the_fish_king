@@ -14,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -30,6 +31,12 @@ public class FishSpecManager extends SimpleJsonResourceReloadListener {
 
     private volatile Map<ResourceLocation, FishSpec> specs = Collections.emptyMap();
 
+    // ResourceManager already resolves identical paths by pack priority. For aliases,
+    // load built-ins first, then external namespaces in a stable lexical order.
+    static final Comparator<ResourceLocation> SPEC_ORDER = Comparator
+            .comparing((ResourceLocation id) -> !id.getNamespace().equals(ForTheFishKing.MOD_ID))
+            .thenComparing(ResourceLocation::toString);
+
     private FishSpecManager() {
         super(GSON, DIRECTORY);
     }
@@ -37,16 +44,23 @@ public class FishSpecManager extends SimpleJsonResourceReloadListener {
     @Override
     protected void apply(Map<ResourceLocation, JsonElement> objects, ResourceManager resourceManager, ProfilerFiller profiler) {
         Map<ResourceLocation, FishSpec> loaded = new HashMap<>();
-        for (Map.Entry<ResourceLocation, JsonElement> entry : objects.entrySet()) {
-            ResourceLocation fileId = entry.getKey();
+        Map<ResourceLocation, ResourceLocation> sources = new HashMap<>();
+        for (ResourceLocation fileId : objects.keySet().stream().sorted(SPEC_ORDER).toList()) {
             ResourceLocation targetItemId = resolveTargetItemId(fileId);
             if (targetItemId == null) {
                 ForTheFishKing.LOGGER.warn("Skipping FishSpec with invalid target item path: {}", fileId);
                 continue;
             }
-            FishSpec.CODEC.parse(JsonOps.INSTANCE, entry.getValue())
+            FishSpec.CODEC.parse(JsonOps.INSTANCE, objects.get(fileId))
                     .resultOrPartial(err -> ForTheFishKing.LOGGER.error("Failed to parse FishSpec {} (item {}): {}", fileId, targetItemId, err))
-                    .ifPresent(spec -> loaded.put(targetItemId, spec));
+                    .ifPresent(spec -> {
+                        ResourceLocation previous = sources.put(targetItemId, fileId);
+                        if (previous != null) {
+                            ForTheFishKing.LOGGER.warn("Conflicting fish specs for {}. Using {} instead of {}",
+                                    targetItemId, fileId, previous);
+                        }
+                        loaded.put(targetItemId, spec);
+                    });
         }
         this.specs = Collections.unmodifiableMap(loaded);
         ForTheFishKing.LOGGER.info("Loaded {} FishSpec definitions", this.specs.size());

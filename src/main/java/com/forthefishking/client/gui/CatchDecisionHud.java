@@ -10,6 +10,7 @@ import com.forthefishking.fishing.PendingCatchManager;
 import com.forthefishking.item.FishSpecimenItem;
 import com.forthefishking.network.C2SCatchDecisionPayload;
 import com.forthefishking.network.S2CBiteHintPayload;
+import com.forthefishking.network.S2CCatchResultPayload;
 import com.forthefishking.network.S2CPendingCatchPayload;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.ChatFormatting;
@@ -43,6 +44,8 @@ public final class CatchDecisionHud {
     private static final int BITE_HINT_DURATION_TICKS = 36;
 
     private static ActiveCard activeCard;
+    private static S2CPendingCatchPayload awaitingResult;
+    private static boolean automatic;
     private static ActiveBiteHint activeBiteHint;
 
     // Cached screen-space button bounds for direct mouse click while ChatScreen is open
@@ -133,37 +136,14 @@ public final class CatchDecisionHud {
                 mode, payload.specimenData(), canLive, autoLiveNatural, autoLiveFantasy
         );
 
+        awaitingResult = payload;
+        automatic = action != CatchDecisionPolicy.Action.PROMPT;
+        activeCard = null;
+        buttonsVisible = liveButtonVisible = false;
         switch (action) {
-            case AUTO_KEEP_SPECIMEN -> {
-                PacketDistributor.sendToServer(new C2SCatchDecisionPayload(payload.catchId(), CatchDecision.KEEP_SPECIMEN));
-                showActionBarNotice(Component.translatable(
-                        "hud.forthefishking.auto_kept",
-                        payload.specimenData().tier().displayName(),
-                        FishSpecimenItem.resolveFishDisplayName(payload.specimenData().sourceItem()),
-                        payload.specimenData().formattedLength()
-                ).withStyle(ChatFormatting.GOLD));
-                activeCard = null;
-            }
-            case AUTO_KEEP_LIVE -> {
-                PacketDistributor.sendToServer(new C2SCatchDecisionPayload(payload.catchId(), CatchDecision.KEEP_LIVE));
-                showActionBarNotice(Component.translatable(
-                        "hud.forthefishking.auto_kept_live",
-                        payload.specimenData().tier().displayName(),
-                        FishSpecimenItem.resolveFishDisplayName(payload.specimenData().sourceItem()),
-                        payload.specimenData().formattedLength()
-                ).withStyle(ChatFormatting.AQUA));
-                activeCard = null;
-            }
-            case AUTO_FILLET -> {
-                PacketDistributor.sendToServer(new C2SCatchDecisionPayload(payload.catchId(), CatchDecision.FILLET));
-                showActionBarNotice(Component.translatable(
-                        "hud.forthefishking.auto_filleted",
-                        payload.specimenData().tier().displayName(),
-                        FishSpecimenItem.resolveFishDisplayName(payload.specimenData().sourceItem()),
-                        payload.specimenData().formattedLength()
-                ).withStyle(ChatFormatting.GRAY));
-                activeCard = null;
-            }
+            case AUTO_KEEP_SPECIMEN -> submitDecisionById(payload.catchId(), CatchDecision.KEEP_SPECIMEN, false);
+            case AUTO_KEEP_LIVE -> submitDecisionById(payload.catchId(), CatchDecision.KEEP_LIVE, false);
+            case AUTO_FILLET -> submitDecisionById(payload.catchId(), CatchDecision.FILLET, false);
             case PROMPT -> {
                 activeCard = new ActiveCard(payload.catchId(), payload.specimenData(), payload.timeoutTicks());
                 postClickableChatPrompt(payload.catchId(), payload.specimenData(), canLive);
@@ -235,6 +215,7 @@ public final class CatchDecisionHud {
     }
 
     public static void clear() {
+        awaitingResult = null;
         activeCard = null;
         activeBiteHint = null;
         buttonsVisible = false;
@@ -326,43 +307,48 @@ public final class CatchDecisionHud {
     }
 
     private static void submitDecisionById(UUID catchId, CatchDecision decision, boolean closeChatIfOpen) {
-        ActiveCard card = activeCard;
-        Component fishName = null;
-        FishTier tier = FishTier.COMMON;
-        if (card != null && card.catchId.equals(catchId)) {
-            fishName = FishSpecimenItem.resolveFishDisplayName(card.data.sourceItem());
-            tier = card.data.tier();
-            activeCard = null;
-            buttonsVisible = false;
-            liveButtonVisible = false;
-        }
-
+        if (awaitingResult == null || !awaitingResult.catchId().equals(catchId)) return;
+        activeCard = null;
+        buttonsVisible = liveButtonVisible = false;
         PacketDistributor.sendToServer(new C2SCatchDecisionPayload(catchId, decision));
-
         Minecraft mc = Minecraft.getInstance();
-        if (closeChatIfOpen && mc.screen instanceof ChatScreen) {
-            mc.setScreen(null);
-        }
+        if (closeChatIfOpen && mc.screen instanceof ChatScreen) mc.setScreen(null);
+    }
 
-        if (mc.player != null) {
-            if (decision == CatchDecision.KEEP_SPECIMEN) {
+    public static void onCatchResult(S2CCatchResultPayload result) {
+        if (awaitingResult == null || !result.catchId().equals(awaitingResult.catchId())) return;
+        SpecimenData data = awaitingResult.specimenData();
+        awaitingResult = null;
+        activeCard = null;
+        buttonsVisible = liveButtonVisible = false;
+        Minecraft mc = Minecraft.getInstance();
+        // Server fallback may already include a specific reason (e.g. missing container).
+        if (mc.player == null || result.fallback()) return;
+        Component name = FishSpecimenItem.resolveFishDisplayName(data.sourceItem());
+        if (automatic) {
+            String key = switch (result.delivered()) {
+                case KEEP_SPECIMEN -> "hud.forthefishking.auto_kept";
+                case KEEP_LIVE -> "hud.forthefishking.auto_kept_live";
+                case FILLET -> "hud.forthefishking.auto_filleted";
+            };
+            showActionBarNotice(Component.translatable(key, data.tier().displayName(), name, data.formattedLength()));
+            return;
+        }
+        switch (result.delivered()) {
+            case KEEP_SPECIMEN -> {
                 mc.player.playSound(SoundEvents.ITEM_FRAME_ADD_ITEM, 0.7f, 1.15f);
-                if (fishName != null) {
-                    showActionBarNotice(Component.translatable("hud.forthefishking.kept_notice", fishName)
-                            .withStyle(tier.chatFormatting()));
-                }
-            } else if (decision == CatchDecision.KEEP_LIVE) {
+                showActionBarNotice(Component.translatable("hud.forthefishking.kept_notice", name)
+                        .withStyle(data.tier().chatFormatting()));
+            }
+            case KEEP_LIVE -> {
                 mc.player.playSound(SoundEvents.BUCKET_FILL_FISH, 0.75f, 1.1f);
-                if (fishName != null) {
-                    showActionBarNotice(Component.translatable("hud.forthefishking.kept_live_notice", fishName)
-                            .withStyle(ChatFormatting.AQUA));
-                }
-            } else {
+                showActionBarNotice(Component.translatable("hud.forthefishking.kept_live_notice", name)
+                        .withStyle(ChatFormatting.AQUA));
+            }
+            case FILLET -> {
                 mc.player.playSound(SoundEvents.ITEM_PICKUP, 0.55f, 1.1f);
-                if (fishName != null) {
-                    showActionBarNotice(Component.translatable("hud.forthefishking.filleted_notice", fishName)
-                            .withStyle(ChatFormatting.GRAY));
-                }
+                showActionBarNotice(Component.translatable("hud.forthefishking.filleted_notice", name)
+                        .withStyle(ChatFormatting.GRAY));
             }
         }
     }
