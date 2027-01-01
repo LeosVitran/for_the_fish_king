@@ -7,6 +7,7 @@ import com.forthefishking.client.aquarium.AquariumBlockEntityRenderer;
 import com.forthefishking.client.aquarium.AquariumEntityPool;
 import com.forthefishking.client.aquarium.AquariumScreen;
 import com.forthefishking.client.aquarium.AquariumSwimSimulator;
+import com.forthefishking.client.gui.BaitStatusHud;
 import com.forthefishking.client.gui.CatchDecisionHud;
 import com.forthefishking.client.gui.FishingJournalScreen;
 import com.forthefishking.client.gui.SpecimenCaseScreen;
@@ -160,6 +161,11 @@ public class ForTheFishKingClient {
                 CatchDecisionHud::render
         );
         event.registerAbove(
+                VanillaGuiLayers.HOTBAR,
+                ForTheFishKing.id("bait_status"),
+                BaitStatusHud::render
+        );
+        event.registerAbove(
                 VanillaGuiLayers.CROSSHAIR,
                 ForTheFishKing.id("specimen_inspect"),
                 SpecimenInspectHud::render
@@ -204,6 +210,7 @@ public class ForTheFishKingClient {
 
     private void onClientTick(ClientTickEvent.Post event) {
         CatchDecisionHud.onClientTick();
+        BaitStatusHud.onClientTick();
         SpecimenInspectHud.onClientTick();
         ClientReelingState.onClientTick();
         Minecraft mc = Minecraft.getInstance();
@@ -284,6 +291,7 @@ public class ForTheFishKingClient {
 
     private void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         CatchDecisionHud.clear();
+        BaitStatusHud.clear();
         SpecimenInspectHud.clear();
         ClientReelingState.clear();
         clearRenderCaches();

@@ -103,6 +103,9 @@ public final class FishingInterceptHandler {
                 : BiteHintTracker.INSTANCE.take(hook.getId(), player);
         double baitBonus = TrophyBaitItem.consumeSelectedBait(player, roll.bait());
         if (baitBonus > 0.0) {
+            // Flush inventory changes immediately so the client sees the updated bait count
+            // before S2CPendingCatchPayload triggers the remaining-bait HUD notice.
+            player.inventoryMenu.broadcastChanges();
             serverLevel.sendParticles(ParticleTypes.GLOW,
                     player.getX(), player.getY() + 1.0, player.getZ(),
                     8, 0.35, 0.25, 0.35, 0.05);
@@ -324,11 +327,13 @@ public final class FishingInterceptHandler {
         }
     }
 
-    private static ItemStack findFishingRodInHands(ServerPlayer player) {
-        if (player.getMainHandItem().canPerformAction(ItemAbilities.FISHING_ROD_CAST)) {
+    public static ItemStack findFishingRodInHands(ServerPlayer player) {
+        if (player.getMainHandItem().canPerformAction(ItemAbilities.FISHING_ROD_CAST)
+                || player.getMainHandItem().getItem() instanceof FishingRodItem) {
             return player.getMainHandItem();
         }
-        if (player.getOffhandItem().canPerformAction(ItemAbilities.FISHING_ROD_CAST)) {
+        if (player.getOffhandItem().canPerformAction(ItemAbilities.FISHING_ROD_CAST)
+                || player.getOffhandItem().getItem() instanceof FishingRodItem) {
             return player.getOffhandItem();
         }
         return ItemStack.EMPTY;

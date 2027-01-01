@@ -46,6 +46,7 @@ class SpecimenAndResourcesTest {
         assertFalse(ModClientConfig.AUTO_KEEP_LIVE_NATURAL_VARIANTS.getDefault());
         assertFalse(ModClientConfig.AUTO_KEEP_LIVE_FANTASY_VARIANTS.getDefault());
         assertTrue(ModClientConfig.ENABLE_INSPECT_HUD.getDefault());
+        assertTrue(ModClientConfig.ENABLE_BAIT_STATUS_HUD.getDefault());
     }
 
     @Test
