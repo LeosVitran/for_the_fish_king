@@ -192,7 +192,7 @@
   "hud.forthefishking.reeling.snapped_big": "✘ 鱼线崩断！这条巨物挣脱逃走了（未消耗诱饵）",
   "hud.forthefishking.reeling.escaped": "✘ 放线超距脱钩！鱼游得太远跑掉了",
   "key.forthefishking.inspect_specimen": "360° 检视手持鱼类标本",
-  "tooltip.forthefishking.specimen.inspect_hint": "右键展示",
+  "tooltip.forthefishking.specimen.inspect_hint": "主手按住右键检视，副手挂在腰间",
   "screen.forthefishking.inspect.title": "3D 鱼类标本检视",
   "screen.forthefishking.inspect.title_live": "3D 活体观赏鱼检视",
   "screen.forthefishking.inspect.scale_bar": "真实体长 %s（≈ %s 格方块）",

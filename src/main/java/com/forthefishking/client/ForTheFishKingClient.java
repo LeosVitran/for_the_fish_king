@@ -18,6 +18,7 @@ import com.forthefishking.client.render.LiveFishBagItemDecorator;
 import com.forthefishking.client.render.SpecimenItemDecorator;
 import com.forthefishking.client.render.SpecimenItemRenderer;
 import com.forthefishking.client.render.SpecimenModelRegistry;
+import com.forthefishking.client.render.SpecimenPose;
 import com.forthefishking.client.render.SpecimenMountRenderer;
 import com.forthefishking.client.render.TrophyEntityRenderer;
 import com.forthefishking.core.FishVariant;
@@ -32,10 +33,13 @@ import com.forthefishking.registry.ModEntities;
 import com.forthefishking.registry.ModItems;
 import com.forthefishking.registry.ModMenus;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -177,6 +181,12 @@ public class ForTheFishKingClient {
             private SpecimenItemRenderer renderer;
 
             @Override
+            public HumanoidModel.ArmPose getArmPose(LivingEntity entity, InteractionHand hand, ItemStack stack) {
+                return entity instanceof Player && hand == InteractionHand.OFF_HAND && stack.getItem() instanceof FishSpecimenItem
+                        ? HumanoidModel.ArmPose.EMPTY : null;
+            }
+
+            @Override
             public BlockEntityWithoutLevelRenderer getCustomRenderer() {
                 if (renderer == null) {
                     renderer = new SpecimenItemRenderer();
@@ -214,29 +224,19 @@ public class ForTheFishKingClient {
             if (player.distanceToSqr(self) > 24.0 * 24.0) {
                 continue;
             }
-            ItemStack main = player.getMainHandItem();
-            ItemStack off = player.getOffhandItem();
-            ItemStack held = ItemStack.EMPTY;
-            HumanoidArm arm = player.getMainArm();
-
-            if (main.getItem() instanceof FishSpecimenItem && FishSpecimenItem.getSpecimenData(main).isPresent()) {
-                held = main;
-                arm = player.getMainArm();
-            } else if (off.getItem() instanceof FishSpecimenItem && FishSpecimenItem.getSpecimenData(off).isPresent()) {
-                held = off;
-                arm = player.getMainArm().getOpposite();
-            }
-            if (held.isEmpty()) {
+            // Waist-mounted specimens must not emit particles in front of the camera.
+            ItemStack held = player.getMainHandItem();
+            if (!(held.getItem() instanceof FishSpecimenItem)) {
                 continue;
             }
-
+            HumanoidArm arm = player.getMainArm();
             SpecimenData data = FishSpecimenItem.getSpecimenData(held).orElse(null);
             if (data == null || !data.variant().hasAmbientParticles()) {
                 continue;
             }
 
             FishVariant variant = data.variant();
-            boolean showcasing = player.isUsingItem() && player.getUseItem() == held;
+            boolean showcasing = SpecimenPose.isShowcasing(player);
             int interval = VariantParticleHelper.handheldIntervalTicks(variant, showcasing);
             if (Math.floorMod(now + player.getId() * 7L, interval) != 0L) {
                 continue;
@@ -265,9 +265,12 @@ public class ForTheFishKingClient {
                 double forwardX = -Mth.sin(bodyYawRad);
                 double forwardZ = Mth.cos(bodyYawRad);
                 if (showcasing) {
-                    px = player.getX() + forwardX * 0.22 + (level.random.nextDouble() - 0.5) * 0.60;
-                    py = player.getY() + player.getBbHeight() + 0.34 + (level.random.nextDouble() - 0.5) * 0.22;
-                    pz = player.getZ() + forwardZ * 0.22 + (level.random.nextDouble() - 0.5) * 0.60;
+                    boolean both = SpecimenPose.usesBothArms(player, data);
+                    double side = both ? 0.0 : (arm == HumanoidArm.RIGHT ? -0.44 : 0.44);
+                    double forward = both ? 0.33 : 0.47;
+                    px = player.getX() + forwardX * forward + forwardZ * side + (level.random.nextDouble() - 0.5) * 0.42;
+                    py = player.getY() + player.getBbHeight() + (both ? 0.22 : 0.02) + (level.random.nextDouble() - 0.5) * 0.22;
+                    pz = player.getZ() + forwardZ * forward - forwardX * side + (level.random.nextDouble() - 0.5) * 0.42;
                 } else {
                     px = player.getX() + forwardX * 0.46 + (level.random.nextDouble() - 0.5) * 0.42;
                     py = player.getY() + player.getBbHeight() * 0.60 + (level.random.nextDouble() - 0.5) * 0.24;

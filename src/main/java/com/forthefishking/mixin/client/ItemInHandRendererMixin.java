@@ -46,6 +46,12 @@ public abstract class ItemInHandRendererMixin {
             return;
         }
 
+        // Offhand specimens are worn at the hip, never drawn in camera space.
+        if (hand == InteractionHand.OFF_HAND && stack.getItem() instanceof FishSpecimenItem) {
+            ci.cancel();
+            return;
+        }
+
         // 1. Dynamic flexing cast fishing rod (Plan A)
         if (player.fishing != null && stack.canPerformAction(ItemAbilities.FISHING_ROD_CAST)
                 && DynamicFishingRodRenderer.useDynamicRod(player)) {
@@ -60,7 +66,7 @@ public abstract class ItemInHandRendererMixin {
         // 2. Unified 3D handheld & right-click centered showcase for Fish Specimens
         if (stack.getItem() instanceof FishSpecimenItem && FishSpecimenItem.getSpecimenData(stack).isPresent()) {
             SpecimenItemRenderer.renderFirstPersonHeldFish(
-                    player, hand, stack, equippedProgress, swingProgress, partialTicks, poseStack, buffer, combinedLight
+                    player, stack, equippedProgress, swingProgress, partialTicks, poseStack, buffer, combinedLight
             );
             ci.cancel();
         }

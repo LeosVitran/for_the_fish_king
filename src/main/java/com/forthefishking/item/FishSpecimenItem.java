@@ -27,7 +27,7 @@ import java.util.Optional;
  * Single universal fish specimen item ({@code forthefishking:fish_specimen}).
  * Always unstackable (max stack 1), strictly excluded from food/fish tags to prevent accidental eating or cooking.
  * <p>
- * Renders as a true-scale 3D fish in both first-person and third-person; holding right-click raises the fish
+ * Renders as a true-scale 3D fish in both first-person and third-person; holding right-click raises the main-hand fish
  * into a proud showcase pose synced across all multiplayer observers via vanilla item-use state.
  */
 public class FishSpecimenItem extends Item {
@@ -49,7 +49,7 @@ public class FishSpecimenItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (getSpecimenData(stack).isEmpty()) {
+        if (hand == InteractionHand.OFF_HAND || getSpecimenData(stack).isEmpty()) {
             return InteractionResultHolder.pass(stack);
         }
         player.startUsingItem(hand);

@@ -192,7 +192,7 @@
   "hud.forthefishking.reeling.snapped_big": "✘ Line snapped! That monster broke free (bait kept)",
   "hud.forthefishking.reeling.escaped": "✘ Too far! The fish ran out of line and escaped",
   "key.forthefishking.inspect_specimen": "360° Inspect Held Fish Specimen",
-  "tooltip.forthefishking.specimen.inspect_hint": "Right-click to showcase",
+  "tooltip.forthefishking.specimen.inspect_hint": "Main hand: hold right-click to inspect. Offhand: wear at the hip.",
   "screen.forthefishking.inspect.title": "3D Fish Specimen Inspection",
   "screen.forthefishking.inspect.title_live": "3D Live Ornamental Fish Inspection",
   "screen.forthefishking.inspect.scale_bar": "True Length %s (≈ %s blocks)",

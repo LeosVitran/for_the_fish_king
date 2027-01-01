@@ -3,6 +3,8 @@ package com.forthefishking.mixin.client;
 import com.forthefishking.client.render.SpecimenItemRenderer;
 import com.forthefishking.item.FishSpecimenItem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
 import net.minecraft.world.entity.HumanoidArm;
@@ -40,7 +42,9 @@ public abstract class ItemInHandLayerMixin {
             return;
         }
 
-        SpecimenItemRenderer.renderThirdPersonHeldFish(livingEntity, itemStack, arm, poseStack, buffer, packedLight);
+        ModelPart torso = ((ItemInHandLayer<?, ?>) (Object) this).getParentModel() instanceof HumanoidModel<?> model
+                ? model.body : null;
+        SpecimenItemRenderer.renderThirdPersonHeldFish(livingEntity, itemStack, arm, torso, poseStack, buffer, packedLight);
         ci.cancel();
     }
 }
