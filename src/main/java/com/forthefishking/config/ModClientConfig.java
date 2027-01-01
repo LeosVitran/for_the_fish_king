@@ -9,6 +9,7 @@ public final class ModClientConfig {
     public static final ForgeConfigSpec.BooleanValue AUTO_KEEP_LIVE_NATURAL_VARIANTS;
     public static final ForgeConfigSpec.BooleanValue AUTO_KEEP_LIVE_FANTASY_VARIANTS;
     public static final ForgeConfigSpec.BooleanValue ENABLE_INSPECT_HUD;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_BAIT_STATUS_HUD;
     public static final ForgeConfigSpec.BooleanValue HIDE_INSPECT_HUD_WHEN_JADE_PRESENT;
     public static final ForgeConfigSpec.EnumValue<ReelingHudStyle> REELING_HUD_STYLE;
     public static final ForgeConfigSpec.IntValue ENTITY_TROPHY_LOD_DISTANCE;
@@ -46,6 +47,9 @@ public final class ModClientConfig {
         ENABLE_INSPECT_HUD = builder
                 .comment("Show the native specimen inspection panel when looking at a mounted fish.")
                 .define("enableInspectHud", true);
+        ENABLE_BAIT_STATUS_HUD = builder
+                .comment("Show a brief remaining-bait HUD notice when switching to a fishing rod or landing a fish.")
+                .define("enableBaitStatusHud", true);
         HIDE_INSPECT_HUD_WHEN_JADE_PRESENT = builder
                 .comment("Automatically yield to Jade/WTHIT tooltips if installed to avoid duplicate overlays.")
                 .define("hideInspectHudWhenJadePresent", false);

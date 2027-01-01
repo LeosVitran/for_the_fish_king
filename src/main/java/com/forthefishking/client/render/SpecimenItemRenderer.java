@@ -11,18 +11,19 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.ModelBlockRenderer;
 import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -30,6 +31,7 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.client.model.data.ModelData;
 
 import java.util.Optional;
@@ -46,15 +48,8 @@ import java.util.Optional;
 public class SpecimenItemRenderer extends BlockEntityWithoutLevelRenderer {
     private static final ItemStack FALLBACK_FISH = new ItemStack(Items.COD);
 
-    /** Specimens at or above this length (cm) or Large+ grade are cradled two-handed in third person. */
-    public static final float TWO_HAND_HOLD_MIN_CM = 75.0f;
-
     public SpecimenItemRenderer() {
         super(Minecraft.getInstance().getBlockEntityRenderDispatcher(), Minecraft.getInstance().getEntityModels());
-    }
-
-    public static boolean shouldHoldTwoHanded(SpecimenData data) {
-        return data != null && (data.lengthCm() >= TWO_HAND_HOLD_MIN_CM || data.tier().isLargeOrAbove());
     }
 
     @Override
@@ -82,20 +77,12 @@ public class SpecimenItemRenderer extends BlockEntityWithoutLevelRenderer {
         renderIconBadge(mc, stack, isLiveBag, poseStack, bufferSource, packedLight, packedOverlay);
     }
 
-    /**
-     * Renders the true-scale 3D fish specimen directly in a player's third-person model space
-     * (called from {@code ItemInHandLayerMixin}), supporting:
-     * <ul>
-     *   <li><b>Hold right-click showcase</b>: raised proudly overhead between both hands facing forward.</li>
-     *   <li><b>Two-handed big fish carry</b> ({@code >= 75cm} or {@code LARGE+}): cradled horizontally across the chest.</li>
-     *   <li><b>One-handed small fish carry</b>: held cleanly in the carrying palm at the side.</li>
-     * </ul>
-     * Automatically synced to every multiplayer observer via vanilla {@code LivingEntity#isUsingItem()}!
-     */
+    /** Render in model space before the vanilla hand layer applies any arm rotations. */
     public static void renderThirdPersonHeldFish(
             LivingEntity entity,
             ItemStack stack,
             HumanoidArm arm,
+            ModelPart torso,
             PoseStack poseStack,
             MultiBufferSource bufferSource,
             int packedLight
@@ -111,53 +98,52 @@ public class SpecimenItemRenderer extends BlockEntityWithoutLevelRenderer {
         SpecimenData data = dataOpt.get();
         FishSpec spec = FishSpecManager.INSTANCE.resolve(data.sourceItem());
 
-        boolean showcasing = entity.isUsingItem() && entity.getUseItem() == stack;
-        boolean twoHanded = showcasing || shouldHoldTwoHanded(data);
-
-        // Exact 1:1 world metric scale matching wall-mounted specimens (no artificial 2.4m cap!)
         float targetBlocks = FishSpec.computeMetricLengthBlocks(data.lengthCm()) * spec.renderScaleMultiplier();
         float partialTick = mc.getFrameTime();
         float animTime = (mc.level.getGameTime() % 24000L) + partialTick;
+        float side = arm == HumanoidArm.RIGHT ? -1.0f : 1.0f;
 
-        // Vanilla PlayerRenderer applies scale(0.9375f) to player models; undo it so held fish match wall mounts 1:1.000
-        float entityScaleComp = (entity instanceof Player) ? (1.0f / 0.9375f) : 1.0f;
-        float giantExtra = Math.max(0.0f, targetBlocks - 1.20f);
-
+        // Counter PlayerRenderer's scale for both hand-held and belt-mounted specimens.
+        float scale = entity instanceof Player ? 1.0f / 0.9375f : 1.0f;
         poseStack.pushPose();
+        if (entity instanceof Player && arm != entity.getMainArm()) {
+            if (torso != null) {
+                torso.translateAndRotate(poseStack);
+            }
+            float length = targetBlocks * scale;
+            float hip = 0.30f + length * 0.10f;
+            poseStack.pushPose();
+            poseStack.translate(side * 0.285f, 0.72f, 0.0f);
+            poseStack.scale(0.14f, 0.15f, 0.075f);
+            poseStack.translate(-0.5f, -0.5f, -0.5f);
+            mc.getBlockRenderer().renderSingleBlock(Blocks.GOLD_BLOCK.defaultBlockState(), poseStack,
+                    bufferSource, packedLight, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
+            poseStack.popPose();
 
-        // Player/Humanoid model space: origin at neck/shoulders, +Y DOWN, -Z FORWARD, -X RIGHT / +X LEFT
-        if (showcasing) {
-            // Proudly hoisted overhead between both raised hands; lift giant fish higher so they clear the head cleanly
-            float bob = Mth.sin((entity.tickCount + partialTick) * 0.14f) * 0.025f;
-            float headClearance = Math.min(0.45f, giantExtra * 0.14f);
-            poseStack.translate(0.0, -0.78 - headClearance + bob, -0.22 - Math.min(0.18f, giantExtra * 0.05f));
-        } else if (twoHanded) {
-            // Cradled horizontally across the chest; push giant fish slightly forward so dorsal/pectoral fins don't clip the torso
-            float torsoClearance = Math.min(0.36f, giantExtra * 0.10f);
-            poseStack.translate(0.0, 0.34, -0.52 - torsoClearance);
+            float sway = Mth.sin(entity.walkAnimation.position(partialTick)) * entity.walkAnimation.speed(partialTick);
+            poseStack.translate(side * hip, 0.80f, 0.0f);
+            poseStack.mulPose(Axis.XP.rotationDegrees(3.0f * sway));
+            poseStack.translate(0.0f, 0.0f, length * 0.22f);
+            poseStack.mulPose(Axis.YP.rotationDegrees(side * 90.0f));
+            poseStack.scale(scale, -scale, -scale);
         } else {
-            // Held cleanly in the single carrying hand
-            float xSide = (arm == HumanoidArm.RIGHT) ? -0.34f : 0.34f;
-            poseStack.translate(xSide, 0.44, -0.44);
-        }
-
-        // Undo LivingEntityRenderer's (-1, -1, 1) Y-inversion AND PlayerRenderer's 0.9375f scale for true 1:1 world size
-        poseStack.scale(-entityScaleComp, -entityScaleComp, entityScaleComp);
-
-        // Face full side profile toward forward viewers (+Z in restored upright space faces backward; -Z faces forward)
-        // Turning Y by 180 deg puts the fish's flank cleanly parallel to the player's shoulders, facing outward in front!
-        poseStack.mulPose(Axis.YP.rotationDegrees(180.0f));
-        if (showcasing) {
-            // Slight triumphant upward tilt when hoisted overhead
-            poseStack.mulPose(Axis.XP.rotationDegrees(-8.0f));
-        } else if (twoHanded) {
-            // Natural slight diagonal cradle tilt
-            poseStack.mulPose(Axis.ZP.rotationDegrees(6.0f));
-        } else {
-            // Small fish angled slightly forward/downward in hand
-            float armSign = (arm == HumanoidArm.RIGHT) ? 1.0f : -1.0f;
-            poseStack.mulPose(Axis.YP.rotationDegrees(-25.0f * armSign));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(14.0f * armSign));
+            boolean both = SpecimenPose.usesBothArms(entity, data);
+            float lift = SpecimenPose.lift(entity, partialTick);
+            float extra = Math.max(0.0f, targetBlocks - 1.20f);
+            float bob = Mth.sin((entity.tickCount + partialTick) * 0.14f) * 0.018f;
+            float idleZ = both ? -0.52f - Math.min(0.36f, extra * 0.10f) : -0.44f;
+            float raisedY = (both ? -0.62f : -0.37f - Mth.clamp(targetBlocks - 0.35f, 0.0f, 0.85f) * 0.29f)
+                    - Math.min(0.85f, extra * 0.235f);
+            float raisedZ = both ? -0.35f - Math.min(0.18f, extra * 0.05f) : -0.50f;
+            poseStack.translate(
+                    both ? 0.0f : side * Mth.lerp(lift, 0.34f, 0.47f),
+                    Mth.lerp(lift, both ? 0.34f : 0.44f, raisedY + bob),
+                    Mth.lerp(lift, idleZ, raisedZ) - 0.16f * Mth.sin(lift * Mth.PI)
+            );
+            poseStack.scale(-scale, -scale, scale);
+            poseStack.mulPose(Axis.YP.rotationDegrees(180.0f + (both ? 0.0f : 25.0f * side * (1.0f - lift))));
+            poseStack.mulPose(Axis.XP.rotationDegrees(-8.0f * lift));
+            poseStack.mulPose(Axis.ZP.rotationDegrees((both ? 6.0f : -14.0f * side) * (1.0f - lift)));
         }
 
         renderUniversal3DFishCentered(
@@ -169,21 +155,9 @@ public class SpecimenItemRenderer extends BlockEntityWithoutLevelRenderer {
         poseStack.popPose();
     }
 
-    /**
-     * Renders the true-scale 3D fish specimen directly in first-person Hand View Space
-     * (called at {@code HEAD} of {@code ItemInHandRenderer#renderArmWithItem}), unified with
-     * {@link #renderThirdPersonHeldFish} so orientation, scale proportions, variant shimmer,
-     * and showcase posing stay 100% consistent across perspectives:
-     * <ul>
-     *   <li><b>Hold right-click showcase</b>: smoothly brings the fish dead-center in the middle of the screen
-     *       at full physical proportions with gentle showcase sway & bobbing.</li>
-     *   <li><b>Two-handed big fish carry</b>: held horizontally near lower foreground without obscuring crosshair.</li>
-     *   <li><b>One-handed small fish carry</b>: presented cleanly on the active hand side.</li>
-     * </ul>
-     */
+    /** First-person main-hand poses share the grip and lift timing with the player model. */
     public static void renderFirstPersonHeldFish(
             AbstractClientPlayer player,
-            InteractionHand hand,
             ItemStack stack,
             float equippedProgress,
             float swingProgress,
@@ -203,37 +177,29 @@ public class SpecimenItemRenderer extends BlockEntityWithoutLevelRenderer {
         SpecimenData data = dataOpt.get();
         FishSpec spec = FishSpecManager.INSTANCE.resolve(data.sourceItem());
 
-        HumanoidArm arm = (hand == InteractionHand.MAIN_HAND) ? player.getMainArm() : player.getMainArm().getOpposite();
+        HumanoidArm arm = player.getMainArm();
         float armSign = (arm == HumanoidArm.RIGHT) ? 1.0f : -1.0f;
-        boolean showcasing = player.isUsingItem() && player.getUsedItemHand() == hand;
-        boolean twoHandedIdle = shouldHoldTwoHanded(data);
+        boolean twoHanded = SpecimenPose.usesBothArms(player, data);
+        float smooth = SpecimenPose.lift(player, partialTicks);
+        float useTicks = player.getTicksUsingItem() + partialTicks;
 
-        float useTicks = showcasing
-                ? (stack.getUseDuration() - player.getUseItemRemainingTicks()) + partialTicks
-                : 0.0f;
-        float easeIn = showcasing ? Mth.clamp(useTicks / 5.0f, 0.0f, 1.0f) : 0.0f;
-        float smooth = easeIn * easeIn * (3.0f - 2.0f * easeIn);
-
-        // Exact 1:1 metric scale matching wall mounts & third-person holding (no size cap!)
         float targetBlocks = FishSpec.computeMetricLengthBlocks(data.lengthCm()) * spec.renderScaleMultiplier();
 
         float equipDrop = -equippedProgress * 0.48f * (1.0f - smooth);
         float swingSin = Mth.sin(Mth.sqrt(swingProgress) * Mth.PI);
         float swingDip = -swingSin * 0.12f * (1.0f - smooth);
 
-        // Idle framing matches 3rd-person carry style; dynamically steps back for giant fish so they stay clear of the near plane
-        float idleX = (twoHandedIdle ? 0.22f : 0.44f) * armSign;
-        float idleY = (twoHandedIdle
+        float idleX = (twoHanded ? 0.22f : 0.44f) * armSign;
+        float idleY = (twoHanded
                 ? -0.34f - Mth.clamp((targetBlocks - 1.0f) * 0.10f, 0.0f, 0.36f)
                 : -0.30f) + equipDrop + swingDip;
-        float idleZ = twoHandedIdle
+        float idleZ = twoHanded
                 ? -Mth.clamp(0.76f + targetBlocks * 0.50f, 0.86f, 3.05f)
                 : -Mth.clamp(0.68f + targetBlocks * 0.32f, 0.76f, 1.20f);
-        float idleYaw = (twoHandedIdle ? -10.0f : -22.0f) * armSign;
+        float idleYaw = (twoHanded ? -10.0f : -22.0f) * armSign;
         float idlePitch = 4.0f;
-        float idleRoll = twoHandedIdle ? 6.0f : (-10.0f * armSign);
+        float idleRoll = twoHanded ? 6.0f : (-10.0f * armSign);
 
-        // Right-click showcase framing: dead center of screen, dynamically distanced so both 22cm and 450cm fit cleanly
         float bob = Mth.sin((player.tickCount + partialTicks) * 0.14f) * 0.018f;
         float showcaseX = 0.0f;
         float showcaseY = -0.02f + bob;
@@ -253,6 +219,15 @@ public class SpecimenItemRenderer extends BlockEntityWithoutLevelRenderer {
 
         poseStack.pushPose();
         poseStack.translate(x, y, z);
+        if (smooth > 0.0f && !player.isInvisible()
+                && mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer) {
+            float gripX = targetBlocks * (twoHanded ? 0.205f : 0.065f);
+            float gripY = -targetBlocks * 0.105f + z * (0.035f + (1.0f - smooth) * 0.65f);
+            renderSupportingArm(renderer, player, arm, gripX, gripY, -z, poseStack, bufferSource, packedLight);
+            if (twoHanded) {
+                renderSupportingArm(renderer, player, arm.getOpposite(), gripX, gripY, -z, poseStack, bufferSource, packedLight);
+            }
+        }
         poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
         poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
         poseStack.mulPose(Axis.ZP.rotationDegrees(roll));
@@ -264,6 +239,29 @@ public class SpecimenItemRenderer extends BlockEntityWithoutLevelRenderer {
         );
 
         poseStack.popPose();
+    }
+
+    private static void renderSupportingArm(PlayerRenderer renderer, AbstractClientPlayer player,
+                                            HumanoidArm arm, float gripX, float gripY, float distance,
+                                            PoseStack poses, MultiBufferSource buffers, int light) {
+        float side = arm == HumanoidArm.RIGHT ? 1.0f : -1.0f;
+        float scale = distance * 0.68f;
+        poses.pushPose();
+        try {
+            poses.translate(side * gripX, gripY, -distance * 0.05f);
+            poses.mulPose(Axis.ZP.rotationDegrees(side * 30.0f));
+            poses.mulPose(Axis.XP.rotationDegrees(-36.0f));
+            poses.mulPose(Axis.YP.rotationDegrees(180.0f));
+            poses.scale(scale, distance * 1.09f, scale);
+            poses.translate(side * 5.25f / 16.0f, -12.0f / 16.0f, 0.0f);
+            if (arm == HumanoidArm.RIGHT) {
+                renderer.renderRightHand(poses, buffers, light, player);
+            } else {
+                renderer.renderLeftHand(poses, buffers, light, player);
+            }
+        } finally {
+            poses.popPose();
+        }
     }
 
     private void renderFirstOrFallbackHandheldFish(

@@ -145,21 +145,32 @@ public final class ReelingManager {
                 || bypassRetrieveHookIds.contains(hook.getId())
                 || !(hook.getPlayerOwner() instanceof ServerPlayer player)) return -1;
         if (isHookReeling(hook.getId())) return 0;
-        if (!isReelingSystemEnabled() || nibble <= 0 || hook.getHookedIn() != null
+        if (nibble <= 0 || hook.getHookedIn() != null
                 || !player.isAlive() || player.isRemoved() || hook.isRemoved()
                 || hook.distanceToSqr(player) > 1024.0) return -1;
 
-        InteractionHand rodHand = resolveRodHand(player, rod);
         boolean isCustomHookSubclass = hook.getClass() != FishingHook.class;
-        List<ItemStack> preRolledDrops = null;
+        List<ItemStack> preRolledDrops = isCustomHookSubclass
+                ? null
+                : BiteHintTracker.INSTANCE.getPreRolledDrops(hook.getId());
+
+        if (!isReelingSystemEnabled()) {
+            if (!isCustomHookSubclass && preRolledDrops != null && !CompatHooks.isExternalFishingMinigameLoaded()) {
+                return settleDrops(level, player, hook, rod, preRolledDrops);
+            }
+            return -1;
+        }
+
+        InteractionHand rodHand = resolveRodHand(player, rod);
         FishTier tier;
         FishVariant variant = FishVariant.NORMAL;
         float weightGrams;
         CatchRoll roll = BiteHintTracker.INSTANCE.getOrCreate(hook.getId(), player, hookLuck);
 
         if (!isCustomHookSubclass) {
-            // From here on vanilla must never run its loot table a second time.
-            preRolledDrops = rollVanillaFishingLoot(level, hook, player, rod, hookLuck);
+            if (preRolledDrops == null) {
+                preRolledDrops = rollVanillaFishingLoot(level, hook, player, rod, hookLuck);
+            }
             ItemStack firstFish = preRolledDrops.stream().filter(FishingInterceptHandler::shouldInterceptFish)
                     .findFirst().orElse(null);
             if (firstFish == null) return settleDrops(level, player, hook, rod, preRolledDrops);
@@ -403,7 +414,7 @@ public final class ReelingManager {
         ));
     }
 
-    private static List<ItemStack> rollVanillaFishingLoot(
+    public static List<ItemStack> rollVanillaFishingLoot(
             ServerLevel level,
             FishingHook hook,
             ServerPlayer player,

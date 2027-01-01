@@ -128,6 +128,7 @@ public final class CatchDecisionHud {
     }
 
     public static void onPendingCatchReceived(S2CPendingCatchPacket payload) {
+        BaitStatusHud.onFishCaught();
         ModClientConfig.CatchDecisionMode mode = ModClientConfig.CATCH_DECISION_MODE.get();
         boolean canLive = canCaptureLiveLocally();
         boolean autoLiveNatural = ModClientConfig.AUTO_KEEP_LIVE_NATURAL_VARIANTS.get();
@@ -211,7 +212,12 @@ public final class CatchDecisionHud {
     }
 
     public static void onBiteHintReceived(S2CBiteHintPacket payload) {
+        BaitStatusHud.dismiss();
         activeBiteHint = new ActiveBiteHint(payload.tier());
+    }
+
+    public static boolean hasActiveBiteHint() {
+        return activeBiteHint != null;
     }
 
     public static void clear() {

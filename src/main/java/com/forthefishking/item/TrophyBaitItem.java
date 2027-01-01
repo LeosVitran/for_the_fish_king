@@ -9,6 +9,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 
+import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -22,6 +24,18 @@ public class TrophyBaitItem extends Item {
     private final boolean foil;
 
     public record BaitMatch(ItemStack stack, TrophyBaitItem bait) {}
+
+    public record BaitSummary(@Nullable TrophyBaitItem activeBait, int activeCount, int totalCount) {
+        public static final BaitSummary EMPTY = new BaitSummary(null, 0, 0);
+
+        public boolean hasBait() {
+            return activeBait != null && activeCount > 0 && totalCount > 0;
+        }
+
+        public boolean hasMultipleTypes() {
+            return hasBait() && totalCount > activeCount;
+        }
+    }
 
     public TrophyBaitItem(double luckBonus, boolean foil, Properties properties) {
         super(properties);
@@ -70,6 +84,98 @@ public class TrophyBaitItem extends Item {
             }
         }
         return Optional.ofNullable(best);
+    }
+
+    public static BaitSummary summarizeBait(@Nullable Player player) {
+        if (player == null) {
+            return BaitSummary.EMPTY;
+        }
+        Inventory inv = player.getInventory();
+        ItemStack offhand = player.getOffhandItem();
+        List<ItemStack> otherStacks = new ArrayList<>(inv.items.size() + inv.armor.size());
+        otherStacks.addAll(inv.items);
+        otherStacks.addAll(inv.armor);
+        return summarizeBait(offhand, otherStacks);
+    }
+
+    record BaitSlot<T>(T bait, double luckBonus, int count) {}
+
+    record ResolvedBait<T>(@Nullable T activeBait, int activeCount, int totalCount) {
+        boolean hasBait() {
+            return activeBait != null && activeCount > 0 && totalCount > 0;
+        }
+
+        boolean hasMultipleTypes() {
+            return hasBait() && totalCount > activeCount;
+        }
+    }
+
+    static <T> ResolvedBait<T> resolveBait(@Nullable BaitSlot<T> offhand, Iterable<BaitSlot<T>> otherSlots) {
+        T activeBait = null;
+        double bestLuck = Double.NEGATIVE_INFINITY;
+        if (offhand != null && offhand.bait() != null && offhand.count() > 0) {
+            activeBait = offhand.bait();
+        } else if (otherSlots != null) {
+            for (BaitSlot<T> slot : otherSlots) {
+                if (slot != null && slot.bait() != null && slot.count() > 0) {
+                    if (activeBait == null || slot.luckBonus() > bestLuck) {
+                        activeBait = slot.bait();
+                        bestLuck = slot.luckBonus();
+                    }
+                }
+            }
+        }
+        if (activeBait == null) {
+            return new ResolvedBait<>(null, 0, 0);
+        }
+
+        int activeCount = 0;
+        int totalCount = 0;
+        if (offhand != null && offhand.bait() != null && offhand.count() > 0) {
+            totalCount += offhand.count();
+            if (activeBait.equals(offhand.bait())) {
+                activeCount += offhand.count();
+            }
+        }
+        if (otherSlots != null) {
+            for (BaitSlot<T> slot : otherSlots) {
+                if (slot != null && slot.bait() != null && slot.count() > 0) {
+                    totalCount += slot.count();
+                    if (activeBait.equals(slot.bait())) {
+                        activeCount += slot.count();
+                    }
+                }
+            }
+        }
+        if (activeCount <= 0 || totalCount <= 0) {
+            return new ResolvedBait<>(null, 0, 0);
+        }
+        return new ResolvedBait<>(activeBait, activeCount, totalCount);
+    }
+
+    public static BaitSummary summarizeBait(@Nullable ItemStack offhand, Iterable<ItemStack> otherStacks) {
+        BaitSlot<TrophyBaitItem> offSlot = toBaitSlot(offhand);
+        List<BaitSlot<TrophyBaitItem>> otherSlots = new ArrayList<>();
+        if (otherStacks != null) {
+            for (ItemStack stack : otherStacks) {
+                BaitSlot<TrophyBaitItem> slot = toBaitSlot(stack);
+                if (slot != null) {
+                    otherSlots.add(slot);
+                }
+            }
+        }
+        ResolvedBait<TrophyBaitItem> resolved = resolveBait(offSlot, otherSlots);
+        return resolved.hasBait()
+                ? new BaitSummary(resolved.activeBait(), resolved.activeCount(), resolved.totalCount())
+                : BaitSummary.EMPTY;
+    }
+
+    @Nullable
+    private static BaitSlot<TrophyBaitItem> toBaitSlot(@Nullable ItemStack stack) {
+        if (stack != null && !stack.isEmpty() && stack.getItem() instanceof TrophyBaitItem bait) {
+            return new BaitSlot<>(bait, bait.luckBonus(), stack.getCount());
+        }
+        return null;
     }
 
     /**
