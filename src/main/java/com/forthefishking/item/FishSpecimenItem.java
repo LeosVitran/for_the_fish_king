@@ -61,7 +61,7 @@ public class FishSpecimenItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (getSpecimenData(stack).isEmpty()) {
+        if (hand == InteractionHand.OFF_HAND || getSpecimenData(stack).isEmpty()) {
             return InteractionResultHolder.pass(stack);
         }
         player.startUsingItem(hand);
